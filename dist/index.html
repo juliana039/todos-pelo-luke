@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,700;9..144,800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="form-fixes.css">
 </head>
 <body>
   <div class="demo-strip" role="status">Projeto acadêmico · sistema de reservas e conferência manual</div>
@@ -89,7 +90,10 @@
     <form id="checkoutForm">
       <button class="dialog-close" value="cancel" aria-label="Fechar">×</button>
       <p class="eyebrow">Enviar comprovante</p><h2>Quase lá</h2><p>Os números ficarão reservados enquanto a administradora confere o pagamento.</p>
-      <div class="form-grid"><label>Nome completo<input name="name" required maxlength="60" placeholder="Ex.: Maria Silva"></label><label>WhatsApp <span>(opcional)</span><input name="phone" inputmode="tel" maxlength="24" placeholder="(92) 90000-0000"></label></div>
+      <div class="form-grid">
+        <label><span class="field-label">Nome completo</span><input name="name" required maxlength="60" placeholder="Ex.: Maria Silva"></label>
+        <label><span class="field-label">WhatsApp <small>(opcional)</small></span><input name="phone" inputmode="tel" maxlength="24" placeholder="(92) 90000-0000"></label>
+      </div>
       <label class="upload" id="uploadWrap">Comprovante de pagamento<input type="file" name="receipt" accept="image/png,image/jpeg,application/pdf" required><small>Formatos JPG, PNG ou PDF, até 8 MB. Acesso restrito à administradora.</small></label>
       <label class="consent"><input type="checkbox" required> Confirmo que os dados e o comprovante enviados estão corretos.</label>
       <div class="dialog-summary"><span id="dialogNumbers"></span><strong id="dialogTotal"></strong></div>
