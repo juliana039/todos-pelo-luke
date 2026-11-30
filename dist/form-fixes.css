@@ -19,3 +19,9 @@
   margin: 0;
   border: 0;
 }
+
+.button.is-success,
+.button.is-success:disabled {
+  background: #2f7b5e;
+  opacity: 1;
+}

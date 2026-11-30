@@ -82,12 +82,25 @@ async function submitReservation(event) {
   button.disabled = true; button.textContent = "Enviando…";
   try {
     const result = await api("api/reservations", { method: "POST", body: data });
-    selected.clear(); form.reset(); $("checkoutDialog").close();
+    selected.clear();
     await loadNumbers();
     const emailNote = result.order.emailStatus === "sent" ? " O aviso foi enviado por e-mail." : " A administradora já pode conferir no painel.";
+    button.textContent = "Enviado ✓";
+    button.classList.add("is-success");
     toast(`Reserva ${result.order.id} recebida.${emailNote}`);
-  } catch (error) { toast(error.message); await loadNumbers(); }
-  finally { button.disabled = false; button.textContent = "Enviar comprovante e reservar"; }
+    setTimeout(() => {
+      form.reset();
+      $("checkoutDialog").close();
+      button.disabled = false;
+      button.textContent = "Enviar comprovante e reservar";
+      button.classList.remove("is-success");
+    }, 1600);
+  } catch (error) {
+    toast(error.message);
+    await loadNumbers();
+    button.disabled = false;
+    button.textContent = "Enviar comprovante e reservar";
+  }
 }
 
 $("randomButton").onclick = randomPick;
