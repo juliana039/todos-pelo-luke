@@ -145,17 +145,21 @@ async function emailOrder(order, suppliedReceipt = null) {
     const receipt = suppliedReceipt || await readReceipt(order);
     if (!receipt) throw new Error("Comprovante não encontrado");
     const content = Buffer.isBuffer(receipt) ? receipt : await receipt.buffer();
+    const formattedNumbers = order.numbers.map(number => String(number).padStart(3, "0")).join(", ");
     await mailTransport().sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,
       to: process.env.ADMIN_EMAIL,
-      subject: `Novo comprovante — reserva ${order.id}`,
+      subject: `Comprovante de ${order.name} — números ${formattedNumbers}`,
       text: [
         "Um novo comprovante foi recebido no projeto Todos pelo Luke.",
+        "",
         `Reserva: ${order.id}`,
-        `Participante: ${order.name}`,
+        `Nome da pessoa: ${order.name}`,
         `WhatsApp: ${order.phone || "Não informado"}`,
-        `Números: ${order.numbers.map(n => String(n).padStart(3, "0")).join(", ")}`,
+        `NÚMEROS ESCOLHIDOS: ${formattedNumbers}`,
         `Total informado: R$ ${order.total.toFixed(2).replace(".", ",")}`,
+        "",
+        "O comprovante está anexado a este e-mail.",
         "Entre no painel administrativo para conferir e aprovar ou liberar os números."
       ].join("\n"),
       attachments: [{ filename: order.receiptOriginalName, content, contentType: order.receiptMime }]
