@@ -81,6 +81,13 @@
     <form id="checkoutForm">
       <button class="dialog-close" type="button" id="closeCheckout" aria-label="Fechar">×</button>
       <p class="eyebrow">Enviar comprovante</p><h2>Quase lá</h2><p>Os números ficarão reservados enquanto a administradora confere o pagamento.</p>
+      <div class="checkout-pix">
+        <span>PIX por CPF</span>
+        <button class="copy-pix-large" id="copyPixCheckout" type="button" data-copy="03029272206" aria-label="Copiar CPF do PIX 030.292.722-06">
+          <strong>030.292.722-06</strong>
+          <small>Toque para copiar <span aria-hidden="true">⧉</span></small>
+        </button>
+      </div>
       <div class="form-grid">
         <label><span class="field-label">Nome completo</span><input name="name" required maxlength="60" placeholder="Ex.: Maria Silva"></label>
         <label><span class="field-label">WhatsApp <small>(opcional)</small></span><input name="phone" inputmode="tel" maxlength="24" placeholder="(92) 90000-0000"></label>

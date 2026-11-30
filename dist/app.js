@@ -68,8 +68,8 @@ function toast(message) {
     if (element.hidePopover && element.matches(":popover-open")) element.hidePopover();
   }, 3200);
 }
-async function copyDonationNumber() {
-  const button = $("copyDonation");
+async function copyDonationNumber(event) {
+  const button = event.currentTarget;
   const value = button.dataset.copy;
   try {
     if (navigator.clipboard && window.isSecureContext) {
@@ -144,6 +144,7 @@ $("randomButton").onclick = randomPick;
 $("clearButton").onclick = () => { selected.clear(); render(); };
 $("continueButton").onclick = openCheckout;
 $("copyDonation").onclick = copyDonationNumber;
+$("copyPixCheckout").onclick = copyDonationNumber;
 $("closeCheckout").onclick = () => { if (!reservationSubmitting) $("checkoutDialog").close(); };
 $("checkoutDialog").addEventListener("cancel", event => { if (reservationSubmitting) event.preventDefault(); });
 $("checkoutForm").addEventListener("submit", submitReservation);

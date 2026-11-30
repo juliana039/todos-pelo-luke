@@ -57,3 +57,12 @@
 .copy-donation{width:max-content;margin:0;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;text-align:left;cursor:copy;border-bottom:1px dashed transparent}
 .copy-donation:hover,.copy-donation:focus-visible{color:var(--green);border-bottom-color:currentColor;outline:none}
 .copy-donation span{display:inline;font-size:.9em;color:var(--pink)}
+
+.checkout-pix{margin:22px 0 4px;padding:16px 18px;background:var(--mint);border:1px solid var(--line);border-radius:16px}
+.checkout-pix>span{display:block;margin-bottom:6px;color:var(--green);font-size:.78rem;font-weight:800;letter-spacing:.11em;text-transform:uppercase}
+.copy-pix-large{width:100%;padding:0;border:0;background:transparent;color:var(--green);text-align:left;cursor:copy}
+.copy-pix-large strong{display:block;font:700 clamp(1.65rem,6vw,2.35rem)/1.15 Fraunces,serif;letter-spacing:.02em}
+.copy-pix-large small{display:flex;align-items:center;gap:7px;margin-top:6px;color:var(--muted);font-size:.82rem;font-weight:700}
+.copy-pix-large small span{color:var(--pink);font-size:1rem}
+.copy-pix-large:hover strong,.copy-pix-large:focus-visible strong{color:var(--green-2);text-decoration:underline;text-decoration-style:dashed;text-underline-offset:5px}
+.copy-pix-large:focus-visible{outline:2px solid var(--pink);outline-offset:6px;border-radius:8px}
