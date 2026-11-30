@@ -153,7 +153,7 @@ async function emailOrder(order, suppliedReceipt = null) {
         "Um novo comprovante foi recebido no projeto Todos pelo Luke.",
         `Reserva: ${order.id}`,
         `Participante: ${order.name}`,
-        `WhatsApp: ${order.phone}`,
+        `WhatsApp: ${order.phone || "Não informado"}`,
         `Números: ${order.numbers.map(n => String(n).padStart(3, "0")).join(", ")}`,
         `Total informado: R$ ${order.total.toFixed(2).replace(".", ",")}`,
         "Entre no painel administrativo para conferir e aprovar ou liberar os números."
@@ -206,8 +206,8 @@ app.post("/api/reservations", upload.single("receipt"), async (req, res, next) =
     const unique = [...new Set(numbers)].sort((a, b) => a - b);
     const name = String(req.body.name || "").trim();
     const phone = String(req.body.phone || "").trim();
-    if (!name || !phone || !unique.length || unique.length > 20 || unique.some(n => !Number.isInteger(n) || n < 1 || n > 200)) {
-      return res.status(400).json({ error: "Revise nome, WhatsApp e números escolhidos." });
+    if (!name || !unique.length || unique.length > 20 || unique.some(n => !Number.isInteger(n) || n < 1 || n > 200)) {
+      return res.status(400).json({ error: "Revise o nome e os números escolhidos." });
     }
     receiptPath = await storeReceipt(req.file);
     const order = await mutateStore(async store => {

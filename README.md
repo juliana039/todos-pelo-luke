@@ -49,7 +49,7 @@ Variáveis necessárias no Vercel: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SEC
 
 ### Como explicar o fluxo para a professora
 
-1. A pessoa escolhe um ou mais números e envia nome, WhatsApp e comprovante.
+1. A pessoa escolhe um ou mais números e envia nome e comprovante; o WhatsApp é opcional.
 2. O servidor verifica novamente se os números continuam disponíveis.
 3. A reserva e o comprovante são gravados no armazenamento privado.
 4. O servidor envia um aviso com o comprovante ao e-mail administrativo.

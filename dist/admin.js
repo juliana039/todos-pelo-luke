@@ -25,7 +25,7 @@ async function loadOrders() {
     $("metricAmount").textContent = money(sold * 10); $("metricSold").textContent = sold; $("metricPending").textContent = pending;
     $("orderList").innerHTML = data.orders.length ? data.orders.map(order => `
       <article class="order">
-        <div><h3>${escapeHtml(order.name)}</h3><p>${escapeHtml(order.id)} · ${new Date(order.createdAt).toLocaleString("pt-BR")}</p><p>${escapeHtml(order.phone)}</p></div>
+        <div><h3>${escapeHtml(order.name)}</h3><p>${escapeHtml(order.id)} · ${new Date(order.createdAt).toLocaleString("pt-BR")}</p><p>WhatsApp: ${escapeHtml(order.phone || "não informado")}</p></div>
         <div class="order-numbers">${order.numbers.map(number => `<span>${String(number).padStart(3,"0")}</span>`).join("")}</div>
         <div><strong>${money(order.total)}</strong><p class="status ${order.status}">${statusLabel(order.status)}</p><p>E-mail: ${escapeHtml(order.emailStatus || "pendente")}</p></div>
         <div class="actions">
