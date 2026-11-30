@@ -4,6 +4,7 @@ let selected = new Set();
 let numberState = {};
 let backendOnline = false;
 let toastTimer;
+let reservationSubmitting = false;
 const $ = id => document.getElementById(id);
 const money = value => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(value);
 
@@ -75,11 +76,18 @@ function openCheckout() {
 }
 async function submitReservation(event) {
   event.preventDefault();
+  event.stopImmediatePropagation();
+  if (reservationSubmitting) return;
   if (!backendOnline) return toast("Inicie o servidor do projeto para receber o comprovante.");
   const form = event.currentTarget;
   const button = $("submitReservation"), data = new FormData(form);
   data.set("numbers", JSON.stringify([...selected]));
-  button.disabled = true; button.textContent = "Enviando…";
+  reservationSubmitting = true;
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  button.classList.add("is-loading");
+  button.textContent = "Enviando… aguarde";
+  $("closeCheckout").disabled = true;
   try {
     const result = await api("api/reservations", { method: "POST", body: data });
     selected.clear();
@@ -91,21 +99,30 @@ async function submitReservation(event) {
     setTimeout(() => {
       form.reset();
       $("checkoutDialog").close();
+      reservationSubmitting = false;
       button.disabled = false;
+      button.removeAttribute("aria-busy");
       button.textContent = "Enviar comprovante e reservar";
-      button.classList.remove("is-success");
+      button.classList.remove("is-loading", "is-success");
+      $("closeCheckout").disabled = false;
     }, 1600);
   } catch (error) {
     toast(error.message);
     await loadNumbers();
+    reservationSubmitting = false;
     button.disabled = false;
+    button.removeAttribute("aria-busy");
+    button.classList.remove("is-loading");
     button.textContent = "Enviar comprovante e reservar";
+    $("closeCheckout").disabled = false;
   }
 }
 
 $("randomButton").onclick = randomPick;
 $("clearButton").onclick = () => { selected.clear(); render(); };
 $("continueButton").onclick = openCheckout;
+$("closeCheckout").onclick = () => { if (!reservationSubmitting) $("checkoutDialog").close(); };
+$("checkoutDialog").addEventListener("cancel", event => { if (reservationSubmitting) event.preventDefault(); });
 $("checkoutForm").addEventListener("submit", submitReservation);
 setInterval(loadNumbers, 30000);
 loadNumbers();

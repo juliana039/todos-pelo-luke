@@ -25,3 +25,15 @@
   background: #2f7b5e;
   opacity: 1;
 }
+
+.button.is-loading,
+.button.is-loading:disabled {
+  opacity: 1;
+  cursor: wait;
+  pointer-events: none;
+}
+
+.dialog-close:disabled {
+  opacity: 0.35;
+  cursor: wait;
+}
