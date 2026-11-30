@@ -27,3 +27,17 @@
 
 @media(max-width:900px){.hero-art{min-height:590px}.hero-photo-stage{height:560px}.hero-photo-stage img{height:720px;transform:translateY(160px)}.photo-prize{min-height:410px}.prize-photo{height:270px}}
 @media(max-width:600px){.hero-art{min-height:450px}.hero-photo-stage{height:430px}.hero-photo-stage img{height:580px;transform:translateY(150px)}.hero-art:before{inset:45px 5px 28px 10px}.hero-art .art-note{bottom:-4px}.photo-prize{min-height:390px}.prize-photo{height:255px}}
+
+.prize-icon-grid{gap:24px}
+.icon-prize{min-height:360px;background:#fff8e9;border:2px solid var(--green);border-top-width:5px;box-shadow:0 16px 38px rgba(29,69,59,.1);transition:transform .2s ease,box-shadow .2s ease}
+.icon-prize:hover{transform:translateY(-4px);box-shadow:0 22px 46px rgba(29,69,59,.15)}
+.icon-prize .prize-number{align-self:flex-start;background:#fff;color:var(--green);padding:7px 11px;border-radius:999px;border:1px solid rgba(36,89,75,.14)}
+.icon-prize .prize-icon{width:152px;height:152px;margin:30px auto 24px;background:var(--mint);color:var(--green);box-shadow:none}
+.icon-prize:nth-child(2) .prize-icon{background:var(--pink-soft)}
+.icon-prize:nth-child(3) .prize-icon{background:#f4dfae}
+.icon-prize .prize-icon svg{width:102px;height:102px;fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.icon-prize .accent-stroke{stroke:var(--pink)}
+.icon-prize .solid-dot{fill:currentColor;stroke:none}
+.icon-prize h3{font-size:1.8rem}
+.icon-prize p{color:var(--muted);opacity:1}
+@media(max-width:600px){.icon-prize{min-height:340px}.icon-prize .prize-icon{width:138px;height:138px;margin-top:24px}}
