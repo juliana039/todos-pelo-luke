@@ -1,0 +1,243 @@
+import "dotenv/config";
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import express from "express";
+import session from "express-session";
+import helmet from "helmet";
+import multer from "multer";
+import nodemailer from "nodemailer";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, "..");
+const dataDir = path.join(root, "data");
+const receiptDir = path.join(dataDir, "receipts");
+const storePath = path.join(dataDir, "store.json");
+const distDir = path.join(root, "dist");
+const port = Number(process.env.PORT || 4173);
+const price = 10;
+const reservationMs = 24 * 60 * 60 * 1000;
+
+await fs.mkdir(receiptDir, { recursive: true });
+
+const blankStore = () => ({ orders: [], updatedAt: new Date().toISOString() });
+async function readStore() {
+  try { return JSON.parse(await fs.readFile(storePath, "utf8")); }
+  catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    const initial = blankStore();
+    await writeStore(initial);
+    return initial;
+  }
+}
+async function writeStore(store) {
+  store.updatedAt = new Date().toISOString();
+  const temp = `${storePath}.tmp`;
+  await fs.writeFile(temp, JSON.stringify(store, null, 2), "utf8");
+  await fs.rename(temp, storePath);
+}
+let mutationQueue = Promise.resolve();
+function mutateStore(mutator) {
+  const job = mutationQueue.then(async () => {
+    const store = await readStore();
+    const result = await mutator(store);
+    await writeStore(store);
+    return result;
+  });
+  mutationQueue = job.catch(() => {});
+  return job;
+}
+
+function numberMap(store) {
+  const now = Date.now();
+  const map = {};
+  for (const order of store.orders) {
+    if (order.status === "approved") order.numbers.forEach(n => map[n] = "sold");
+    if (order.status === "pending" && new Date(order.expiresAt).getTime() > now) order.numbers.forEach(n => map[n] = "reserved");
+  }
+  return map;
+}
+function safeOrder(order) {
+  const { receiptPath, ...safe } = order;
+  return { ...safe, receiptAvailable: Boolean(receiptPath) };
+}
+function adminOnly(req, res, next) {
+  if (!req.session.admin) return res.status(401).json({ error: "Acesso administrativo necessário." });
+  next();
+}
+function configuredEmail() {
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && process.env.ADMIN_EMAIL);
+}
+function mailTransport() {
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: String(process.env.SMTP_SECURE).toLowerCase() === "true",
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+  });
+}
+async function emailOrder(order) {
+  if (!configuredEmail()) return { status: "not_configured", error: "SMTP não configurado" };
+  try {
+    await mailTransport().sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      to: process.env.ADMIN_EMAIL,
+      subject: `Novo comprovante — reserva ${order.id}`,
+      text: [
+        "Um novo comprovante foi recebido no projeto Todos pelo Luke.",
+        `Reserva: ${order.id}`,
+        `Participante: ${order.name}`,
+        `WhatsApp: ${order.phone}`,
+        `Números: ${order.numbers.map(n => String(n).padStart(3, "0")).join(", ")}`,
+        `Total informado: R$ ${order.total.toFixed(2).replace(".", ",")}`,
+        "Entre no painel administrativo para conferir e aprovar ou liberar os números."
+      ].join("\n"),
+      attachments: [{ filename: order.receiptOriginalName, path: order.receiptPath }]
+    });
+    return { status: "sent", error: null };
+  } catch (error) {
+    return { status: "failed", error: error.message.slice(0, 300) };
+  }
+}
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: receiptDir,
+    filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`)
+  }),
+  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = new Set(["image/jpeg", "image/png", "application/pdf"]);
+    const allowedExtensions = new Set([".jpg", ".jpeg", ".png", ".pdf"]);
+    const accepted = allowed.has(file.mimetype) && allowedExtensions.has(path.extname(file.originalname).toLowerCase());
+    cb(accepted ? null : new Error("Envie JPG, PNG ou PDF."), accepted);
+  }
+});
+
+const app = express();
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(express.json({ limit: "100kb" }));
+app.use(session({
+  name: "luke_admin",
+  secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex"),
+  resave: false,
+  saveUninitialized: false,
+  cookie: { httpOnly: true, sameSite: "strict", secure: false, maxAge: 8 * 60 * 60 * 1000 }
+}));
+
+app.get("/api/health", (_req, res) => res.json({ ok: true, emailConfigured: configuredEmail() }));
+app.get("/admin", (_req, res) => res.sendFile(path.join(distDir, "admin.html")));
+app.get("/api/numbers", async (_req, res, next) => {
+  try { res.json({ numbers: numberMap(await readStore()), price, reservationHours: 24 }); }
+  catch (error) { next(error); }
+});
+
+app.post("/api/reservations", upload.single("receipt"), async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: "O comprovante é obrigatório." });
+    const numbers = JSON.parse(req.body.numbers || "[]").map(Number);
+    const unique = [...new Set(numbers)].sort((a, b) => a - b);
+    const name = String(req.body.name || "").trim();
+    const phone = String(req.body.phone || "").trim();
+    if (!name || !phone || !unique.length || unique.length > 20 || unique.some(n => !Number.isInteger(n) || n < 1 || n > 200)) {
+      await fs.unlink(req.file.path).catch(() => {});
+      return res.status(400).json({ error: "Revise nome, WhatsApp e números escolhidos." });
+    }
+    const order = await mutateStore(async store => {
+      const occupied = numberMap(store);
+      if (unique.some(n => occupied[n])) throw Object.assign(new Error("Um dos números já foi reservado."), { status: 409 });
+      const createdAt = new Date();
+      const item = {
+        id: `LUK-${Date.now().toString(36).toUpperCase()}`,
+        name, phone, numbers: unique, total: unique.length * price,
+        status: "pending", createdAt: createdAt.toISOString(),
+        expiresAt: new Date(createdAt.getTime() + reservationMs).toISOString(),
+        receiptPath: req.file.path, receiptOriginalName: req.file.originalname,
+        receiptMime: req.file.mimetype, emailStatus: "pending", emailError: null
+      };
+      store.orders.unshift(item);
+      return item;
+    });
+    const email = await emailOrder(order);
+    await mutateStore(async store => {
+      const saved = store.orders.find(item => item.id === order.id);
+      if (saved) { saved.emailStatus = email.status; saved.emailError = email.error; }
+    });
+    res.status(201).json({ order: safeOrder({ ...order, emailStatus: email.status, emailError: email.error }) });
+  } catch (error) {
+    if (req.file && error.status) await fs.unlink(req.file.path).catch(() => {});
+    next(error);
+  }
+});
+
+app.post("/api/admin/login", (req, res) => {
+  if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ error: "Defina ADMIN_PASSWORD no arquivo .env." });
+  const supplied = Buffer.from(String(req.body.password || ""));
+  const expected = Buffer.from(process.env.ADMIN_PASSWORD);
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return res.status(401).json({ error: "Senha incorreta." });
+  req.session.admin = true;
+  res.json({ ok: true });
+});
+app.post("/api/admin/logout", adminOnly, (req, res) => req.session.destroy(() => res.json({ ok: true })));
+app.get("/api/admin/orders", adminOnly, async (_req, res, next) => {
+  try { res.json({ orders: (await readStore()).orders.map(safeOrder), emailConfigured: configuredEmail() }); }
+  catch (error) { next(error); }
+});
+app.get("/api/admin/orders/:id/receipt", adminOnly, async (req, res, next) => {
+  try {
+    const order = (await readStore()).orders.find(item => item.id === req.params.id);
+    if (!order?.receiptPath) return res.status(404).json({ error: "Comprovante não encontrado." });
+    res.type(order.receiptMime).sendFile(path.resolve(order.receiptPath));
+  } catch (error) { next(error); }
+});
+app.post("/api/admin/orders/:id/approve", adminOnly, async (req, res, next) => {
+  try {
+    const order = await mutateStore(async store => {
+      const item = store.orders.find(order => order.id === req.params.id);
+      if (!item) throw Object.assign(new Error("Reserva não encontrada."), { status: 404 });
+      if (item.status !== "pending") throw Object.assign(new Error("A reserva já foi processada."), { status: 409 });
+      item.status = "approved"; item.reviewedAt = new Date().toISOString();
+      return safeOrder(item);
+    });
+    res.json({ order });
+  } catch (error) { next(error); }
+});
+app.post("/api/admin/orders/:id/release", adminOnly, async (req, res, next) => {
+  try {
+    let receiptPath;
+    const order = await mutateStore(async store => {
+      const item = store.orders.find(order => order.id === req.params.id);
+      if (!item) throw Object.assign(new Error("Reserva não encontrada."), { status: 404 });
+      receiptPath = item.receiptPath;
+      item.status = "released"; item.reviewedAt = new Date().toISOString();
+      item.receiptPath = null; item.receiptRemovedAt = new Date().toISOString();
+      return safeOrder(item);
+    });
+    if (receiptPath) await fs.unlink(receiptPath).catch(() => {});
+    res.json({ order });
+  } catch (error) { next(error); }
+});
+app.post("/api/admin/orders/:id/resend-email", adminOnly, async (req, res, next) => {
+  try {
+    const order = (await readStore()).orders.find(item => item.id === req.params.id);
+    if (!order) return res.status(404).json({ error: "Reserva não encontrada." });
+    const email = await emailOrder(order);
+    await mutateStore(async store => {
+      const saved = store.orders.find(item => item.id === order.id);
+      saved.emailStatus = email.status; saved.emailError = email.error;
+    });
+    res.json({ emailStatus: email.status, emailError: email.error });
+  } catch (error) { next(error); }
+});
+
+app.use(express.static(distDir));
+app.use((error, _req, res, _next) => {
+  console.error(error);
+  res.status(error.status || 500).json({ error: error.message || "Erro interno." });
+});
+
+app.listen(port, () => {
+  console.log(`Todos pelo Luke: http://localhost:${port}`);
+  console.log(`E-mail administrativo: ${process.env.ADMIN_EMAIL || "não configurado"}`);
+});

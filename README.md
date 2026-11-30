@@ -1,29 +1,44 @@
 # Todos pelo Luke
 
-Demonstração visual e funcional de uma campanha solidária para custear a cirurgia do Luke.
+Projeto acadêmico de uma campanha solidária, com seleção de números, envio de comprovante e conferência manual em painel administrativo.
 
-> **Sem cobrança real.** A campanha está bloqueada em modo demonstração até validação jurídica, regulamento e contratação de um provedor Pix.
+## Funcionalidades
 
-## O que já funciona
+- escolha manual ou aleatória entre 200 números;
+- reserva concorrente no servidor;
+- comprovante obrigatório em JPG, PNG ou PDF;
+- arquivos guardados fora da pasta pública;
+- aviso por e-mail para 20891691@faculdadelasalle.edu.br;
+- login administrativo por senha;
+- visualização privada do comprovante;
+- aprovação da reserva ou liberação dos números;
+- remoção do comprovante quando a reserva é liberada;
+- publicação automática da parte visual no GitHub Pages.
 
-- seleção manual e aleatória entre 200 números;
-- estados disponível, selecionado, reservado e confirmado;
-- reserva por 15 minutos e sincronização entre abas do mesmo navegador;
-- fluxo demonstrativo de Pix manual com comprovante e Pix automático;
-- painel administrativo para aprovar ou recusar reservas simuladas;
-- layout responsivo e identidade em verde, rosa e creme;
-- nenhum dado pessoal, chave Pix ou segredo no código.
+## Executar a versão funcional
 
-Abra `dist/index.html` ou sirva a pasta `dist/` com um servidor estático. O painel está em `dist/admin.html`.
+1. Instale Node.js 20 ou superior.
+2. Execute npm install.
+3. Copie .env.example para .env.
+4. Troque ADMIN_PASSWORD e SESSION_SECRET.
+5. Preencha SMTP_PASS com a credencial SMTP da conta institucional.
+6. Execute npm start.
+7. Abra http://localhost:4173.
 
-## Limites da demonstração
+O painel fica em http://localhost:4173/admin.html.
 
-Os dados ficam apenas no `localStorage` do navegador. A concorrência real entre pessoas, o armazenamento privado de comprovantes e o webhook Pix exigem backend e banco transacional. A proposta para produção está em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+## E-mail
 
-## Ativação real
+O projeto está preparado para Microsoft 365 em smtp.office365.com:587. A faculdade pode bloquear autenticação SMTP básica; nesse caso, é necessário solicitar liberação ou usar um provedor transacional compatível. Nenhuma senha ou credencial deve ser enviada ao GitHub.
 
-Não habilite pagamento antes de concluir os itens de [docs/LANCAMENTO-SEGURO.md](docs/LANCAMENTO-SEGURO.md). O parecer jurídico é indispensável: rifas particulares pagas por pessoa física não são autorizadas como promoção comercial, e operações filantrópicas dependem de entidade elegível e autorização prévia.
+## GitHub Pages
 
-## Privacidade e segurança
+O endereço público funciona como apresentação visual. GitHub Pages é hospedagem estática e não executa o servidor de uploads, login ou e-mail. Para demonstrar o fluxo completo, execute o projeto localmente ou publique o servidor em uma plataforma Node com volume persistente.
 
-Consulte [SECURITY.md](SECURITY.md). Nunca publique `.env`, credenciais, chaves Pix, documentos, telefones ou comprovantes no repositório.
+## Patrocinador
+
+O site agradece à [Peixaria Recanto do Quixito](https://www.instagram.com/peixariarecantodoquixito?hvrq=NDd4OHVodzVkczA=) pela doação dos prêmios, conforme informação fornecida para o projeto.
+
+## Segurança
+
+Consulte [SECURITY.md](SECURITY.md). Não publique .env, senhas, comprovantes ou arquivos da pasta data/.

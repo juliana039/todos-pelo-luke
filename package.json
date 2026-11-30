@@ -1,0 +1,23 @@
+{
+  "name": "todos-pelo-luke",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Projeto acadêmico de reservas solidárias com comprovante e painel administrativo",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "check": "node --check server/index.js && node --check dist/app.js && node --check dist/admin.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-session": "^1.18.1",
+    "helmet": "^8.0.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.2"
+  }
+}

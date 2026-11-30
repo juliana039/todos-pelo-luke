@@ -6,3 +6,5 @@ node_modules/
 Thumbs.db
 *.log
 *.zip
+data/store.json
+data/receipts/

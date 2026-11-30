@@ -10,4 +10,6 @@ Para a versão real:
 - o painel administrativo exige autenticação e autorização no servidor;
 - logs não devem conter documentos, credenciais ou conteúdo de comprovantes.
 
-Esta demonstração usa somente dados locais do navegador e pode ser reiniciada pelo painel.
+Na versão acadêmica funcional, comprovantes são gravados em `data/receipts/`, fora da pasta pública, e só podem ser abertos após login administrativo. Ao liberar uma reserva, o arquivo é removido.
+
+O arquivo `.env` deve permanecer somente na máquina que executa o servidor. Troque a senha administrativa e o segredo de sessão antes da apresentação. O GitHub Pages contém apenas a interface estática e não recebe comprovantes.

@@ -1,52 +1,91 @@
-const STORAGE_KEY = "luke-demo-v1";
-const RESERVATION_MS = 15 * 60 * 1000;
 const PRICE = 10;
-const channel = "BroadcastChannel" in window ? new BroadcastChannel("luke-demo") : null;
+const TOTAL_NUMBERS = 200;
 let selected = new Set();
+let numberState = {};
+let backendOnline = false;
+const $ = id => document.getElementById(id);
+const money = value => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(value);
 
-const $ = (id) => document.getElementById(id);
-const seedState = () => ({
-  numbers: Object.fromEntries([3,7,14,22,35,41,58,73,88,101,119,133,147,162,178,193].map(n => [n,{status:"sold"}])),
-  orders: [], updatedAt: Date.now()
-});
-function readState(){
-  try { const value = JSON.parse(localStorage.getItem(STORAGE_KEY)); return value && value.numbers ? value : seedState(); }
-  catch { return seedState(); }
+async function api(url, options = {}) {
+  const response = await fetch(url, options);
+  const contentType = response.headers.get("content-type") || "";
+  const body = contentType.includes("application/json") ? await response.json() : {};
+  if (!response.ok) throw new Error(body.error || "Não foi possível concluir a operação.");
+  return body;
 }
-function cleanExpired(state){
-  const now=Date.now(); let changed=false;
-  for(const [n,v] of Object.entries(state.numbers)){if(v.status==="reserved"&&v.expiresAt<=now){delete state.numbers[n];changed=true}}
-  state.orders.forEach(o=>{if(o.status==="pending"&&o.expiresAt<=now){o.status="expired";changed=true}});
-  if(changed) writeState(state,false); return state;
+async function loadNumbers() {
+  try {
+    const data = await api("api/numbers");
+    numberState = data.numbers || {};
+    backendOnline = true;
+    $("serverStatus").textContent = "O comprovante será enviado e analisado pela administradora.";
+  } catch {
+    backendOnline = false;
+    numberState = {};
+    $("serverStatus").textContent = "Prévia visual: execute o servidor do projeto para enviar comprovantes.";
+  }
+  render();
 }
-function writeState(state,broadcast=true){state.updatedAt=Date.now();localStorage.setItem(STORAGE_KEY,JSON.stringify(state));if(broadcast&&channel)channel.postMessage("update")}
-function money(v){return new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0}).format(v)}
-function statusFor(n,state){return selected.has(n)?"selected":state.numbers[n]?.status||"available"}
-function render(){
-  const state=cleanExpired(readState()), grid=$("numberGrid"); grid.innerHTML="";
-  for(let n=1;n<=200;n++){const status=statusFor(n,state),b=document.createElement("button");b.type="button";b.className=`number is-${status}`;b.textContent=String(n).padStart(3,"0");b.setAttribute("aria-label",`Número ${n}: ${status}`);b.disabled=status==="sold"||status==="reserved";b.onclick=()=>toggle(n);grid.appendChild(b)}
-  const pills=$("selectedPills");pills.innerHTML=selected.size?[...selected].sort((a,b)=>a-b).map(n=>`<span>${String(n).padStart(3,"0")}</span>`).join(""):'<p class="empty">Nenhum número escolhido ainda.</p>';
-  $("totalPrice").textContent=money(selected.size*PRICE);$("continueButton").disabled=!selected.size;
-  const sold=Object.values(state.numbers).filter(v=>v.status==="sold").length,reserved=Object.values(state.numbers).filter(v=>v.status==="reserved").length;
-  $("availabilityText").textContent=`${200-sold-reserved} disponíveis · ${reserved} reservados temporariamente · ${sold} confirmados na simulação`;
-  $("confirmedCount").textContent=sold;$("progressText").textContent=`${money(sold*PRICE)} de ${money(9000)}`;$("progressBar").style.width=`${Math.min(100,sold*PRICE/9000*100)}%`;
+function statusFor(number) { return selected.has(number) ? "selected" : numberState[number] || "available"; }
+function render() {
+  const grid = $("numberGrid"); grid.innerHTML = "";
+  for (let number = 1; number <= TOTAL_NUMBERS; number++) {
+    const status = statusFor(number), button = document.createElement("button");
+    button.type = "button"; button.className = `number is-${status}`;
+    button.textContent = String(number).padStart(3, "0");
+    button.setAttribute("aria-label", `Número ${number}: ${status}`);
+    button.disabled = status === "sold" || status === "reserved";
+    button.onclick = () => { selected.has(number) ? selected.delete(number) : selected.add(number); render(); };
+    grid.appendChild(button);
+  }
+  $("selectedPills").innerHTML = selected.size
+    ? [...selected].sort((a,b)=>a-b).map(n => `<span>${String(n).padStart(3,"0")}</span>`).join("")
+    : '<p class="empty">Nenhum número escolhido ainda.</p>';
+  $("totalPrice").textContent = money(selected.size * PRICE);
+  $("continueButton").disabled = !selected.size;
+  const sold = Object.values(numberState).filter(value => value === "sold").length;
+  const reserved = Object.values(numberState).filter(value => value === "reserved").length;
+  $("availabilityText").textContent = `${TOTAL_NUMBERS - sold - reserved} disponíveis · ${reserved} aguardando análise · ${sold} confirmados`;
+  $("confirmedCount").textContent = sold;
+  $("progressText").textContent = `${money(sold * PRICE)} de ${money(9000)}`;
+  $("progressBar").style.width = `${Math.min(100, sold * PRICE / 9000 * 100)}%`;
 }
-function toggle(n){selected.has(n)?selected.delete(n):selected.add(n);render()}
-function randomPick(){
-  const qty=Number($("quantity").value),state=cleanExpired(readState());const available=[];
-  for(let n=1;n<=200;n++)if(!state.numbers[n]&&!selected.has(n))available.push(n);
-  for(let i=0;i<Math.min(qty,available.length);i++){const index=Math.floor(Math.random()*available.length);selected.add(available.splice(index,1)[0])}
-  render();toast(`${Math.min(qty,available.length+qty)} número(s) escolhido(s)`)
+function randomPick() {
+  const quantity = Number($("quantity").value), available = [];
+  for (let n = 1; n <= TOTAL_NUMBERS; n++) if (!numberState[n] && !selected.has(n)) available.push(n);
+  const amount = Math.min(quantity, available.length);
+  for (let i = 0; i < amount; i++) selected.add(available.splice(Math.floor(Math.random() * available.length), 1)[0]);
+  render(); toast(`${amount} número(s) escolhido(s)`);
 }
-function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
-function openCheckout(){const nums=[...selected].sort((a,b)=>a-b);$("dialogNumbers").textContent=nums.map(n=>String(n).padStart(3,"0")).join(", ");$("dialogTotal").textContent=money(nums.length*PRICE);$("checkoutDialog").showModal()}
-function submitOrder(event){
-  event.preventDefault();const form=new FormData(event.currentTarget),state=cleanExpired(readState()),nums=[...selected].sort((a,b)=>a-b);
-  if(nums.some(n=>state.numbers[n])){toast("Um número acabou de ser reservado. Escolha novamente.");$("checkoutDialog").close();selected=new Set(nums.filter(n=>!state.numbers[n]));render();return}
-  const expiresAt=Date.now()+RESERVATION_MS,id=`DEMO-${Date.now().toString(36).toUpperCase()}`;
-  const order={id,name:String(form.get("name")||""),phone:String(form.get("phone")||""),method:form.get("method"),numbers:nums,total:nums.length*PRICE,status:"pending",createdAt:Date.now(),expiresAt,receiptName:form.get("receipt")?.name||null};
-  state.orders.unshift(order);nums.forEach(n=>state.numbers[n]={status:"reserved",orderId:id,expiresAt});writeState(state);selected.clear();event.currentTarget.reset();$("checkoutDialog").close();render();toast(`Reserva ${id} criada — apenas demonstração`)
+function toast(message) {
+  const element = $("toast"); element.textContent = message; element.classList.add("show");
+  setTimeout(() => element.classList.remove("show"), 3200);
 }
-$("randomButton").onclick=randomPick;$("clearButton").onclick=()=>{selected.clear();render()};$("continueButton").onclick=openCheckout;$("checkoutForm").addEventListener("submit",submitOrder);
-document.querySelectorAll('input[name="method"]').forEach(el=>el.onchange=()=>$("uploadWrap").style.display=el.value==="manual"&&el.checked?"grid":document.querySelector('input[name="method"]:checked').value==="manual"?"grid":"none");
-window.addEventListener("storage",render);if(channel)channel.onmessage=render;setInterval(render,30000);render();
+function openCheckout() {
+  const numbers = [...selected].sort((a,b)=>a-b);
+  $("dialogNumbers").textContent = numbers.map(n => String(n).padStart(3,"0")).join(", ");
+  $("dialogTotal").textContent = money(numbers.length * PRICE);
+  $("checkoutDialog").showModal();
+}
+async function submitReservation(event) {
+  event.preventDefault();
+  if (!backendOnline) return toast("Inicie o servidor do projeto para receber o comprovante.");
+  const button = $("submitReservation"), data = new FormData(event.currentTarget);
+  data.set("numbers", JSON.stringify([...selected]));
+  button.disabled = true; button.textContent = "Enviando…";
+  try {
+    const result = await api("api/reservations", { method: "POST", body: data });
+    selected.clear(); event.currentTarget.reset(); $("checkoutDialog").close();
+    await loadNumbers();
+    const emailNote = result.order.emailStatus === "sent" ? " O aviso foi enviado por e-mail." : " A administradora já pode conferir no painel.";
+    toast(`Reserva ${result.order.id} recebida.${emailNote}`);
+  } catch (error) { toast(error.message); await loadNumbers(); }
+  finally { button.disabled = false; button.textContent = "Enviar comprovante e reservar"; }
+}
+
+$("randomButton").onclick = randomPick;
+$("clearButton").onclick = () => { selected.clear(); render(); };
+$("continueButton").onclick = openCheckout;
+$("checkoutForm").addEventListener("submit", submitReservation);
+setInterval(loadNumbers, 30000);
+loadNumbers();
