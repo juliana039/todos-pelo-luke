@@ -8,7 +8,7 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "vercel-build": "node scripts/prepare-vercel.mjs",
-    "check": "node --check index.js && node --check server/index.js && node --check scripts/prepare-vercel.mjs && node --check dist/app.js && node --check dist/admin.js"
+    "check": "node --check index.js && node --check api/index.js && node --check server/index.js && node --check scripts/prepare-vercel.mjs && node --check dist/app.js && node --check dist/admin.js"
   },
   "engines": {
     "node": ">=20"
