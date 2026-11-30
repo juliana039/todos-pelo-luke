@@ -3,6 +3,7 @@ const TOTAL_NUMBERS = 200;
 let selected = new Set();
 let numberState = {};
 let backendOnline = false;
+let toastTimer;
 const $ = id => document.getElementById(id);
 const money = value => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(value);
 
@@ -59,7 +60,12 @@ function randomPick() {
 }
 function toast(message) {
   const element = $("toast"); element.textContent = message; element.classList.add("show");
-  setTimeout(() => element.classList.remove("show"), 3200);
+  if (element.showPopover && !element.matches(":popover-open")) element.showPopover();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    element.classList.remove("show");
+    if (element.hidePopover && element.matches(":popover-open")) element.hidePopover();
+  }, 3200);
 }
 function openCheckout() {
   const numbers = [...selected].sort((a,b)=>a-b);

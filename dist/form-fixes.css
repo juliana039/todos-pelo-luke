@@ -13,3 +13,9 @@
   width: 100%;
   height: 48px;
 }
+
+.toast[popover] {
+  inset: auto auto 24px 50%;
+  margin: 0;
+  border: 0;
+}
