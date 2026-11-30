@@ -70,12 +70,13 @@ function openCheckout() {
 async function submitReservation(event) {
   event.preventDefault();
   if (!backendOnline) return toast("Inicie o servidor do projeto para receber o comprovante.");
-  const button = $("submitReservation"), data = new FormData(event.currentTarget);
+  const form = event.currentTarget;
+  const button = $("submitReservation"), data = new FormData(form);
   data.set("numbers", JSON.stringify([...selected]));
   button.disabled = true; button.textContent = "Enviando…";
   try {
     const result = await api("api/reservations", { method: "POST", body: data });
-    selected.clear(); event.currentTarget.reset(); $("checkoutDialog").close();
+    selected.clear(); form.reset(); $("checkoutDialog").close();
     await loadNumbers();
     const emailNote = result.order.emailStatus === "sent" ? " O aviso foi enviado por e-mail." : " A administradora já pode conferir no painel.";
     toast(`Reserva ${result.order.id} recebida.${emailNote}`);
