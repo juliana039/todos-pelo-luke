@@ -8,3 +8,5 @@ Thumbs.db
 *.zip
 data/store.json
 data/receipts/
+.vercel/
+public/

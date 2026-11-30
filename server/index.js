@@ -2,12 +2,14 @@ import "dotenv/config";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import express from "express";
-import session from "express-session";
+import cookieSession from "cookie-session";
 import helmet from "helmet";
 import multer from "multer";
 import nodemailer from "nodemailer";
+import { BlobPreconditionFailedError, del, get, put } from "@vercel/blob";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -15,38 +17,98 @@ const dataDir = path.join(root, "data");
 const receiptDir = path.join(dataDir, "receipts");
 const storePath = path.join(dataDir, "store.json");
 const distDir = path.join(root, "dist");
+const blobStorePath = "data/store.json";
+const blobEnabled = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 const port = Number(process.env.PORT || 4173);
 const price = 10;
 const reservationMs = 24 * 60 * 60 * 1000;
 
-await fs.mkdir(receiptDir, { recursive: true });
+if (!blobEnabled) await fs.mkdir(receiptDir, { recursive: true });
 
 const blankStore = () => ({ orders: [], updatedAt: new Date().toISOString() });
-async function readStore() {
-  try { return JSON.parse(await fs.readFile(storePath, "utf8")); }
+async function readStoreSnapshot() {
+  if (blobEnabled) {
+    const result = await get(blobStorePath, { access: "private" });
+    if (!result || result.statusCode !== 200) return { store: blankStore(), etag: null };
+    const store = JSON.parse(await new Response(result.stream).text());
+    return { store, etag: result.blob.etag };
+  }
+  try { return { store: JSON.parse(await fs.readFile(storePath, "utf8")), etag: null }; }
   catch (error) {
     if (error.code !== "ENOENT") throw error;
     const initial = blankStore();
-    await writeStore(initial);
-    return initial;
+    await writeStore(initial, null);
+    return { store: initial, etag: null };
   }
 }
-async function writeStore(store) {
+async function readStore() {
+  const snapshot = await readStoreSnapshot();
+  return snapshot.store || snapshot;
+}
+async function writeStore(store, etag = null) {
   store.updatedAt = new Date().toISOString();
+  if (blobEnabled) {
+    await put(blobStorePath, JSON.stringify(store, null, 2), {
+      access: "private",
+      allowOverwrite: Boolean(etag),
+      ...(etag ? { ifMatch: etag } : {}),
+      cacheControlMaxAge: 60
+    });
+    return;
+  }
   const temp = `${storePath}.tmp`;
   await fs.writeFile(temp, JSON.stringify(store, null, 2), "utf8");
   await fs.rename(temp, storePath);
 }
 let mutationQueue = Promise.resolve();
 function mutateStore(mutator) {
+  if (blobEnabled) return mutateBlobStore(mutator);
   const job = mutationQueue.then(async () => {
-    const store = await readStore();
+    const { store } = await readStoreSnapshot();
     const result = await mutator(store);
     await writeStore(store);
     return result;
   });
   mutationQueue = job.catch(() => {});
   return job;
+}
+async function mutateBlobStore(mutator) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { store, etag } = await readStoreSnapshot();
+    const result = await mutator(store);
+    try {
+      await writeStore(store, etag);
+      return result;
+    } catch (error) {
+      if (!(error instanceof BlobPreconditionFailedError) || attempt === 4) throw error;
+    }
+  }
+}
+
+async function storeReceipt(file) {
+  const extension = path.extname(file.originalname).toLowerCase();
+  const pathname = `receipts/${crypto.randomUUID()}${extension}`;
+  if (blobEnabled) {
+    const blob = await put(pathname, file.buffer, { access: "private", addRandomSuffix: false });
+    return blob.pathname;
+  }
+  const localPath = path.join(receiptDir, path.basename(pathname));
+  await fs.writeFile(localPath, file.buffer);
+  return localPath;
+}
+async function readReceipt(order) {
+  if (!order.receiptPath) return null;
+  if (order.receiptStorage === "blob") {
+    const result = await get(order.receiptPath, { access: "private" });
+    if (!result || result.statusCode !== 200) return null;
+    return { stream: result.stream, buffer: async () => Buffer.from(await new Response(result.stream).arrayBuffer()) };
+  }
+  return { stream: null, buffer: () => fs.readFile(order.receiptPath) };
+}
+async function removeReceipt(order) {
+  if (!order.receiptPath) return;
+  if (order.receiptStorage === "blob") await del(order.receiptPath);
+  else await fs.unlink(order.receiptPath).catch(() => {});
 }
 
 function numberMap(store) {
@@ -77,9 +139,12 @@ function mailTransport() {
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
   });
 }
-async function emailOrder(order) {
+async function emailOrder(order, suppliedReceipt = null) {
   if (!configuredEmail()) return { status: "not_configured", error: "SMTP não configurado" };
   try {
+    const receipt = suppliedReceipt || await readReceipt(order);
+    if (!receipt) throw new Error("Comprovante não encontrado");
+    const content = Buffer.isBuffer(receipt) ? receipt : await receipt.buffer();
     await mailTransport().sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,
       to: process.env.ADMIN_EMAIL,
@@ -93,7 +158,7 @@ async function emailOrder(order) {
         `Total informado: R$ ${order.total.toFixed(2).replace(".", ",")}`,
         "Entre no painel administrativo para conferir e aprovar ou liberar os números."
       ].join("\n"),
-      attachments: [{ filename: order.receiptOriginalName, path: order.receiptPath }]
+      attachments: [{ filename: order.receiptOriginalName, content, contentType: order.receiptMime }]
     });
     return { status: "sent", error: null };
   } catch (error) {
@@ -102,10 +167,7 @@ async function emailOrder(order) {
 }
 
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: receiptDir,
-    filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`)
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024, files: 1 },
   fileFilter: (_req, file, cb) => {
     const allowed = new Set(["image/jpeg", "image/png", "application/pdf"]);
@@ -116,14 +178,16 @@ const upload = multer({
 });
 
 const app = express();
+if (process.env.VERCEL === "1") app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "100kb" }));
-app.use(session({
+app.use(cookieSession({
   name: "luke_admin",
-  secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex"),
-  resave: false,
-  saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: "strict", secure: false, maxAge: 8 * 60 * 60 * 1000 }
+  keys: [process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex")],
+  httpOnly: true,
+  sameSite: "strict",
+  secure: process.env.VERCEL === "1",
+  maxAge: 8 * 60 * 60 * 1000
 }));
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, emailConfigured: configuredEmail() }));
@@ -134,6 +198,8 @@ app.get("/api/numbers", async (_req, res, next) => {
 });
 
 app.post("/api/reservations", upload.single("receipt"), async (req, res, next) => {
+  let receiptPath = null;
+  let saved = false;
   try {
     if (!req.file) return res.status(400).json({ error: "O comprovante é obrigatório." });
     const numbers = JSON.parse(req.body.numbers || "[]").map(Number);
@@ -141,9 +207,9 @@ app.post("/api/reservations", upload.single("receipt"), async (req, res, next) =
     const name = String(req.body.name || "").trim();
     const phone = String(req.body.phone || "").trim();
     if (!name || !phone || !unique.length || unique.length > 20 || unique.some(n => !Number.isInteger(n) || n < 1 || n > 200)) {
-      await fs.unlink(req.file.path).catch(() => {});
       return res.status(400).json({ error: "Revise nome, WhatsApp e números escolhidos." });
     }
+    receiptPath = await storeReceipt(req.file);
     const order = await mutateStore(async store => {
       const occupied = numberMap(store);
       if (unique.some(n => occupied[n])) throw Object.assign(new Error("Um dos números já foi reservado."), { status: 409 });
@@ -153,20 +219,21 @@ app.post("/api/reservations", upload.single("receipt"), async (req, res, next) =
         name, phone, numbers: unique, total: unique.length * price,
         status: "pending", createdAt: createdAt.toISOString(),
         expiresAt: new Date(createdAt.getTime() + reservationMs).toISOString(),
-        receiptPath: req.file.path, receiptOriginalName: req.file.originalname,
+        receiptPath, receiptStorage: blobEnabled ? "blob" : "local", receiptOriginalName: req.file.originalname,
         receiptMime: req.file.mimetype, emailStatus: "pending", emailError: null
       };
       store.orders.unshift(item);
       return item;
     });
-    const email = await emailOrder(order);
+    saved = true;
+    const email = await emailOrder(order, req.file.buffer);
     await mutateStore(async store => {
       const saved = store.orders.find(item => item.id === order.id);
       if (saved) { saved.emailStatus = email.status; saved.emailError = email.error; }
     });
     res.status(201).json({ order: safeOrder({ ...order, emailStatus: email.status, emailError: email.error }) });
   } catch (error) {
-    if (req.file && error.status) await fs.unlink(req.file.path).catch(() => {});
+    if (receiptPath && !saved) await removeReceipt({ receiptPath, receiptStorage: blobEnabled ? "blob" : "local" }).catch(() => {});
     next(error);
   }
 });
@@ -179,7 +246,7 @@ app.post("/api/admin/login", (req, res) => {
   req.session.admin = true;
   res.json({ ok: true });
 });
-app.post("/api/admin/logout", adminOnly, (req, res) => req.session.destroy(() => res.json({ ok: true })));
+app.post("/api/admin/logout", adminOnly, (req, res) => { req.session = null; res.json({ ok: true }); });
 app.get("/api/admin/orders", adminOnly, async (_req, res, next) => {
   try { res.json({ orders: (await readStore()).orders.map(safeOrder), emailConfigured: configuredEmail() }); }
   catch (error) { next(error); }
@@ -188,7 +255,12 @@ app.get("/api/admin/orders/:id/receipt", adminOnly, async (req, res, next) => {
   try {
     const order = (await readStore()).orders.find(item => item.id === req.params.id);
     if (!order?.receiptPath) return res.status(404).json({ error: "Comprovante não encontrado." });
-    res.type(order.receiptMime).sendFile(path.resolve(order.receiptPath));
+    if (order.receiptStorage === "blob") {
+      const receipt = await readReceipt(order);
+      if (!receipt?.stream) return res.status(404).json({ error: "Comprovante não encontrado." });
+      res.set({ "Content-Type": order.receiptMime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+      Readable.fromWeb(receipt.stream).pipe(res);
+    } else res.type(order.receiptMime).sendFile(path.resolve(order.receiptPath));
   } catch (error) { next(error); }
 });
 app.post("/api/admin/orders/:id/approve", adminOnly, async (req, res, next) => {
@@ -205,16 +277,16 @@ app.post("/api/admin/orders/:id/approve", adminOnly, async (req, res, next) => {
 });
 app.post("/api/admin/orders/:id/release", adminOnly, async (req, res, next) => {
   try {
-    let receiptPath;
+    let receiptToRemove;
     const order = await mutateStore(async store => {
       const item = store.orders.find(order => order.id === req.params.id);
       if (!item) throw Object.assign(new Error("Reserva não encontrada."), { status: 404 });
-      receiptPath = item.receiptPath;
+      receiptToRemove = { receiptPath: item.receiptPath, receiptStorage: item.receiptStorage };
       item.status = "released"; item.reviewedAt = new Date().toISOString();
       item.receiptPath = null; item.receiptRemovedAt = new Date().toISOString();
       return safeOrder(item);
     });
-    if (receiptPath) await fs.unlink(receiptPath).catch(() => {});
+    await removeReceipt(receiptToRemove).catch(() => {});
     res.json({ order });
   } catch (error) { next(error); }
 });
@@ -237,7 +309,11 @@ app.use((error, _req, res, _next) => {
   res.status(error.status || 500).json({ error: error.message || "Erro interno." });
 });
 
-app.listen(port, () => {
-  console.log(`Todos pelo Luke: http://localhost:${port}`);
-  console.log(`E-mail administrativo: ${process.env.ADMIN_EMAIL || "não configurado"}`);
-});
+export default app;
+
+if (process.env.VERCEL !== "1") {
+  app.listen(port, () => {
+    console.log(`Todos pelo Luke: http://localhost:${port}`);
+    console.log(`E-mail administrativo: ${process.env.ADMIN_EMAIL || "não configurado"}`);
+  });
+}
