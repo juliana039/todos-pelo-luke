@@ -3,6 +3,7 @@ const TOTAL_NUMBERS = 200;
 let selected = new Set();
 let numberState = {};
 let backendOnline = false;
+let numbersLoaded = false;
 let toastTimer;
 let reservationSubmitting = false;
 const $ = id => document.getElementById(id);
@@ -26,6 +27,7 @@ async function loadNumbers() {
     numberState = {};
     $("serverStatus").textContent = "Prévia visual: execute o servidor do projeto para enviar comprovantes.";
   }
+  numbersLoaded = true;
   render();
 }
 function statusFor(number) { return selected.has(number) ? "selected" : numberState[number] || "available"; }
@@ -47,7 +49,9 @@ function render() {
   $("continueButton").disabled = !selected.size;
   const sold = Object.values(numberState).filter(value => value === "sold").length;
   const reserved = Object.values(numberState).filter(value => value === "reserved").length;
-  $("availabilityText").textContent = `${TOTAL_NUMBERS - sold - reserved} disponíveis · ${reserved} aguardando análise · ${sold} confirmados`;
+  $("availabilityText").textContent = numbersLoaded
+    ? `${TOTAL_NUMBERS - sold - reserved} disponíveis · ${reserved} aguardando análise · ${sold} confirmados`
+    : "Carregando disponibilidade…";
   $("confirmedCount").textContent = sold;
   $("progressText").textContent = `${money(sold * PRICE)} de ${money(9000)}`;
   $("progressBar").style.width = `${Math.min(100, sold * PRICE / 9000 * 100)}%`;
@@ -158,4 +162,5 @@ $("closeCheckout").onclick = () => { if (!reservationSubmitting) $("checkoutDial
 $("checkoutDialog").addEventListener("cancel", event => { if (reservationSubmitting) event.preventDefault(); });
 $("checkoutForm").addEventListener("submit", submitReservation);
 setInterval(loadNumbers, 30000);
+render();
 loadNumbers();
