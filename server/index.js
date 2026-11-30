@@ -9,7 +9,7 @@ import cookieSession from "cookie-session";
 import helmet from "helmet";
 import multer from "multer";
 import nodemailer from "nodemailer";
-import { BlobPreconditionFailedError, del, get, put } from "@vercel/blob";
+import { BlobPreconditionFailedError, del, get, list, put } from "@vercel/blob";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -18,6 +18,7 @@ const receiptDir = path.join(dataDir, "receipts");
 const storePath = path.join(dataDir, "store.json");
 const distDir = path.join(root, "dist");
 const blobStorePath = "data/store.json";
+const blobVersionPrefix = "data/store-versions/";
 const blobEnabled = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 const port = Number(process.env.PORT || 4173);
 const price = 10;
@@ -26,35 +27,66 @@ const reservationMs = 24 * 60 * 60 * 1000;
 if (!blobEnabled) await fs.mkdir(receiptDir, { recursive: true });
 
 const blankStore = () => ({ orders: [], updatedAt: new Date().toISOString() });
+async function latestBlobVersion() {
+  let cursor;
+  let latest = null;
+  do {
+    const page = await list({
+      prefix: blobVersionPrefix,
+      limit: 1000,
+      ...(cursor ? { cursor } : {})
+    });
+    for (const blob of page.blobs) {
+      const match = blob.pathname.match(/\/([0-9]{12})\.json$/);
+      if (!match) continue;
+      const version = Number(match[1]);
+      if (!latest || version > latest.version) latest = { blob, version };
+    }
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+  return latest;
+}
 async function readStoreSnapshot() {
   if (blobEnabled) {
-    // This blob is a mutable JSON document. Always bypass the Blob CDN cache so
-    // a retry receives the newest contents and ETag after a concurrent write.
-    const result = await get(blobStorePath, { access: "private", useCache: false });
-    if (!result || result.statusCode !== 200) return { store: blankStore(), etag: null };
+    // Version files are immutable. Creating version N+1 without overwrite acts
+    // as an atomic compare-and-swap when concurrent requests use the same N.
+    const latest = await latestBlobVersion();
+    const pathname = latest?.blob.pathname || blobStorePath;
+    let result = null;
+    for (let attempt = 0; attempt < (latest ? 5 : 1); attempt++) {
+      result = await get(pathname, { access: "private", useCache: false });
+      if (result?.statusCode === 200) break;
+      await new Promise(resolve => setTimeout(resolve, 50 * (attempt + 1)));
+    }
+    if (latest && (!result || result.statusCode !== 200)) {
+      throw Object.assign(new Error("Os dados da campanha estão sendo atualizados. Tente novamente em instantes."), { status: 503 });
+    }
+    if (!result || result.statusCode !== 200) return { store: blankStore(), version: latest?.version || 0 };
     const store = JSON.parse(await new Response(result.stream).text());
-    return { store, etag: result.blob.etag };
+    return { store, version: latest?.version || 0 };
   }
-  try { return { store: JSON.parse(await fs.readFile(storePath, "utf8")), etag: null }; }
+  try { return { store: JSON.parse(await fs.readFile(storePath, "utf8")), version: null }; }
   catch (error) {
     if (error.code !== "ENOENT") throw error;
     const initial = blankStore();
     await writeStore(initial, null);
-    return { store: initial, etag: null };
+    return { store: initial, version: null };
   }
 }
 async function readStore() {
   const snapshot = await readStoreSnapshot();
   return snapshot.store || snapshot;
 }
-async function writeStore(store, etag = null) {
+async function writeStore(store, version = null) {
   store.updatedAt = new Date().toISOString();
   if (blobEnabled) {
-    await put(blobStorePath, JSON.stringify(store, null, 2), {
+    const nextVersion = Number(version || 0) + 1;
+    const pathname = `${blobVersionPrefix}${String(nextVersion).padStart(12, "0")}.json`;
+    await put(pathname, JSON.stringify(store, null, 2), {
       access: "private",
-      allowOverwrite: Boolean(etag),
-      ...(etag ? { ifMatch: etag } : {}),
-      cacheControlMaxAge: 60
+      addRandomSuffix: false,
+      allowOverwrite: false,
+      cacheControlMaxAge: 31536000
     });
     return;
   }
@@ -81,10 +113,10 @@ async function mutateBlobStore(mutator) {
     /precondition failed|etag mismatch/i.test(String(error?.message || ""));
 
   for (let attempt = 0; attempt < 7; attempt++) {
-    const { store, etag } = await readStoreSnapshot();
+    const { store, version } = await readStoreSnapshot();
     const result = await mutator(store);
     try {
-      await writeStore(store, etag);
+      await writeStore(store, version);
       return result;
     } catch (error) {
       if (!isPreconditionFailure(error)) throw error;
