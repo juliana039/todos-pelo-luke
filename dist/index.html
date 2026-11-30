@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Demonstração da campanha solidária do Luke. Nenhum pagamento real é processado.">
+  <title>Todos pelo Luke — demonstração</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,700;9..144,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="demo-strip" role="status">Modo demonstração · sem cobrança real</div>
+  <header class="nav wrap">
+    <a class="brand" href="#top" aria-label="Todos pelo Luke, início"><span class="brand-mark">♥</span><span>Todos pelo <strong>Luke</strong></span></a>
+    <nav aria-label="Navegação principal"><a href="#premios">Prêmios</a><a href="#numeros">Números</a><a href="#transparencia">Transparência</a></nav>
+    <a class="button button-small" href="#numeros">Ver números</a>
+  </header>
+
+  <main id="top">
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <p class="eyebrow">Uma corrente de carinho</p>
+        <h1>Uma cirurgia.<br><em>200 pessoas.</em><br>Um Luke melhor.</h1>
+        <p class="lead">Estamos testando uma campanha para ajudar a custear a cirurgia do Luke, estimada em <strong>R$ 9.000</strong>. Esta página ainda não recebe pagamentos.</p>
+        <div class="hero-actions"><a class="button" href="#numeros">Escolher números</a><a class="text-link" href="#transparencia">Entender a demonstração</a></div>
+        <div class="mini-stats" aria-label="Resumo da campanha"><span><strong>R$ 10</strong> por número</span><span><strong>200</strong> números</span><span><strong>20/12/2026</strong> data proposta</span></div>
+      </div>
+      <div class="hero-art" aria-label="Ilustração carinhosa de um cachorro representando Luke">
+        <div class="sun"></div><span class="paw p1">●</span><span class="paw p2">●</span>
+        <svg viewBox="0 0 440 480" role="img" aria-labelledby="dog-title"><title id="dog-title">Luke, em ilustração de demonstração</title>
+          <path d="M86 344c31-80 237-99 290-8 22 38-12 96-63 104H153c-57-3-88-49-67-96Z" fill="#f5b4bd"/>
+          <path d="M143 199c-25-62-12-106 26-128 16 31 37 48 66 55 29-4 54-19 77-48 37 30 43 76 17 127 18 23 27 49 25 78-4 72-60 121-132 118-70-3-122-55-120-125 1-29 15-54 41-77Z" fill="#fff7e9" stroke="#2d5b4f" stroke-width="7"/>
+          <path d="M151 202c-34-21-57-55-57-93 35-4 65 6 89 31" fill="#c98774" stroke="#2d5b4f" stroke-width="7" stroke-linecap="round"/>
+          <path d="M311 199c35-23 52-58 48-98-33 0-61 12-83 38" fill="#c98774" stroke="#2d5b4f" stroke-width="7" stroke-linecap="round"/>
+          <ellipse cx="219" cy="273" rx="78" ry="71" fill="#f1d2aa"/>
+          <circle cx="184" cy="238" r="8" fill="#243e37"/><circle cx="270" cy="238" r="8" fill="#243e37"/>
+          <path d="M211 267c10-8 24-8 34 0-3 13-9 19-17 19s-14-6-17-19Z" fill="#243e37"/>
+          <path d="M228 286c0 22-30 27-41 12m41-12c0 22 30 27 41 12" fill="none" stroke="#243e37" stroke-width="5" stroke-linecap="round"/>
+          <path d="M169 333c34 16 82 18 119-1" fill="none" stroke="#2d5b4f" stroke-width="13" stroke-linecap="round"/>
+          <circle cx="229" cy="355" r="19" fill="#ec6f83" stroke="#2d5b4f" stroke-width="5"/>
+        </svg>
+        <p class="art-note">Ilustração provisória — a foto oficial do Luke entra na versão final.</p>
+      </div>
+    </section>
+
+    <section class="progress-section">
+      <div class="wrap progress-grid">
+        <div><p class="eyebrow light">Meta da cirurgia</p><h2>R$ 9.000</h2><p>Os números e valores abaixo são fictícios nesta demonstração.</p></div>
+        <div><div class="progress-label"><span>Simulação da campanha</span><strong id="progressText">R$ 0 de R$ 9.000</strong></div><div class="progress-track"><span id="progressBar"></span></div><p class="progress-note"><span id="confirmedCount">0</span> números simulados como confirmados</p></div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="premios">
+      <div class="section-head"><div><p class="eyebrow">Carinho que volta em forma de presente</p><h2>Três prêmios para celebrar</h2></div><p>Prêmios informados pela organização da campanha. A composição do Kit Avatim será definida antes de qualquer lançamento.</p></div>
+      <div class="prize-grid">
+        <article class="prize card-pink"><span class="prize-number">1º prêmio</span><div class="icon car">✦</div><h3>Vale R$ 100</h3><p>Lava-jato do Quixito</p></article>
+        <article class="prize card-cream"><span class="prize-number">2º prêmio</span><div class="icon bottle">◒</div><h3>Kit Avatim</h3><p>Seleção de perfumaria e cuidados, a definir</p></article>
+        <article class="prize card-green"><span class="prize-number">3º prêmio</span><div class="icon fish">◖</div><h3>Vale R$ 200</h3><p>Peixaria Recanto do Quixito</p></article>
+      </div>
+    </section>
+
+    <section class="number-section" id="numeros">
+      <div class="wrap">
+        <div class="section-head"><div><p class="eyebrow">Escolha com o coração — ou com a sorte</p><h2>Seus números</h2></div><div class="legend"><span><i class="available"></i>Disponível</span><span><i class="selected"></i>Selecionado</span><span><i class="reserved"></i>Reservado</span><span><i class="sold"></i>Confirmado</span></div></div>
+        <div class="picker-layout">
+          <div class="picker-card">
+            <div class="picker-tools"><label for="quantity">Quantidade aleatória<select id="quantity"><option>1</option><option>2</option><option selected>5</option><option>10</option><option>20</option></select></label><button class="button button-outline" id="randomButton" type="button">Escolher aleatórios</button><button class="quiet-button" id="clearButton" type="button">Limpar</button></div>
+            <p class="availability" id="availabilityText"></p>
+            <div class="number-grid" id="numberGrid" aria-label="Números de 1 a 200"></div>
+          </div>
+          <aside class="summary-card">
+            <span class="summary-kicker">Sua seleção</span><div class="selected-pills" id="selectedPills"><p class="empty">Nenhum número escolhido ainda.</p></div>
+            <div class="summary-total"><span>Total da simulação</span><strong id="totalPrice">R$ 0</strong></div>
+            <button class="button full" id="continueButton" type="button" disabled>Continuar</button>
+            <p class="safe-note">Nenhuma cobrança será gerada.</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="transparencia">
+      <div class="section-head"><div><p class="eyebrow">Antes de colocar no ar</p><h2>Transparência em primeiro lugar</h2></div></div>
+      <div class="info-grid">
+        <article><span>01</span><h3>Legalidade</h3><p>A venda real fica bloqueada até análise jurídica e eventual autorização do Ministério da Fazenda. Pessoa física não pode realizar promoção comercial.</p></article>
+        <article><span>02</span><h3>Pagamento seguro</h3><p>Na opção manual, comprovantes devem ficar em armazenamento privado e só valem após conferência do crédito. Na automática, o provedor confirma pelo webhook.</p></article>
+        <article><span>03</span><h3>Dados mínimos</h3><p>A versão real pedirá apenas os dados necessários, terá aviso de privacidade e prazo de retenção. Nenhuma chave Pix ou dado pessoal está publicado aqui.</p></article>
+      </div>
+      <div class="notice"><strong>Importante:</strong> esta é uma demonstração técnica e visual. Os prêmios, a data proposta de 20/12/2026 e o formato da campanha precisam constar de regulamento validado antes de divulgação ou arrecadação.</div>
+    </section>
+  </main>
+
+  <footer><div class="wrap footer-grid"><div class="brand"><span class="brand-mark">♥</span><span>Todos pelo <strong>Luke</strong></span></div><p>Demonstração privada · sem pagamentos · sem dados reais</p><a href="admin.html">Painel de demonstração</a></div></footer>
+
+  <dialog id="checkoutDialog">
+    <form id="checkoutForm" method="dialog">
+      <button class="dialog-close" value="cancel" aria-label="Fechar">×</button>
+      <p class="eyebrow">Reserva de demonstração</p><h2>Quase lá</h2><p>Seus números ficarão reservados por 15 minutos apenas neste navegador.</p>
+      <div class="form-grid"><label>Nome de demonstração<input name="name" required maxlength="60" placeholder="Ex.: Maria"></label><label>WhatsApp fictício<input name="phone" required inputmode="tel" placeholder="(00) 00000-0000"></label></div>
+      <fieldset><legend>Como deseja simular?</legend><label class="method"><input type="radio" name="method" value="manual" checked><span><strong>Pix manual + comprovante</strong><small>Arquivo não é enviado; apenas o fluxo é demonstrado.</small></span></label><label class="method"><input type="radio" name="method" value="automatic"><span><strong>Pix automático + webhook</strong><small>Simula uma cobrança individual com confirmação automática.</small></span></label></fieldset>
+      <label class="upload" id="uploadWrap">Comprovante fictício<input type="file" name="receipt" accept="image/png,image/jpeg,application/pdf"><small>Em produção: armazenamento privado, acesso só da administradora.</small></label>
+      <label class="consent"><input type="checkbox" required> Entendi que esta é uma demonstração sem pagamento real.</label>
+      <div class="dialog-summary"><span id="dialogNumbers"></span><strong id="dialogTotal"></strong></div>
+      <button class="button full" type="submit">Criar reserva simulada</button>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
