@@ -172,8 +172,14 @@ function adminOnly(req, res, next) {
   if (!req.session.admin) return res.status(401).json({ error: "Acesso administrativo necessário." });
   next();
 }
+function adminRecipients() {
+  return String(process.env.ADMIN_EMAIL || "")
+    .split(/[;,\n]/)
+    .map(email => email.trim())
+    .filter(Boolean);
+}
 function configuredEmail() {
-  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && process.env.ADMIN_EMAIL);
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && adminRecipients().length);
 }
 function mailTransport() {
   return nodemailer.createTransport({
@@ -195,7 +201,7 @@ async function emailOrder(order, suppliedReceipt = null) {
     const formattedNumbers = order.numbers.map(number => String(number).padStart(3, "0")).join(", ");
     await mailTransport().sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,
-      to: process.env.ADMIN_EMAIL,
+      to: adminRecipients(),
       subject: `Comprovante de ${order.name} — números ${formattedNumbers}`,
       text: [
         "Um novo comprovante foi recebido no projeto Todos pelo Luke.",

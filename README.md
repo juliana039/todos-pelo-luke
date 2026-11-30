@@ -45,7 +45,7 @@ O projeto também está preparado para publicação no Vercel:
 - o login administrativo usa um cookie assinado;
 - o e-mail é enviado pelo SMTP configurado nas variáveis protegidas do projeto.
 
-Variáveis necessárias no Vercel: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM`. Ao conectar o Blob privado, o próprio Vercel cria `BLOB_READ_WRITE_TOKEN`. Nunca copie senhas para o repositório.
+Variáveis necessárias no Vercel: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM`. `ADMIN_EMAIL` aceita um ou mais destinatários separados por vírgula. Ao conectar o Blob privado, o próprio Vercel cria `BLOB_READ_WRITE_TOKEN`. Nunca copie senhas para o repositório.
 
 ### Como explicar o fluxo para a professora
 
