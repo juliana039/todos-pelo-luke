@@ -68,6 +68,28 @@ function toast(message) {
     if (element.hidePopover && element.matches(":popover-open")) element.hidePopover();
   }, 3200);
 }
+async function copyDonationNumber() {
+  const button = $("copyDonation");
+  const value = button.dataset.copy;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(value);
+    } else {
+      const input = document.createElement("textarea");
+      input.value = value;
+      input.setAttribute("readonly", "");
+      input.style.position = "fixed";
+      input.style.opacity = "0";
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand("copy");
+      input.remove();
+    }
+    toast("Número copiado: 030.292.722-06");
+  } catch {
+    toast("Não foi possível copiar. Selecione o número manualmente.");
+  }
+}
 function openCheckout() {
   const numbers = [...selected].sort((a,b)=>a-b);
   $("dialogNumbers").textContent = numbers.map(n => String(n).padStart(3,"0")).join(", ");
@@ -121,6 +143,7 @@ async function submitReservation(event) {
 $("randomButton").onclick = randomPick;
 $("clearButton").onclick = () => { selected.clear(); render(); };
 $("continueButton").onclick = openCheckout;
+$("copyDonation").onclick = copyDonationNumber;
 $("closeCheckout").onclick = () => { if (!reservationSubmitting) $("checkoutDialog").close(); };
 $("checkoutDialog").addEventListener("cancel", event => { if (reservationSubmitting) event.preventDefault(); });
 $("checkoutForm").addEventListener("submit", submitReservation);

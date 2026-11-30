@@ -53,3 +53,7 @@
 .flyer-prize h3{font-size:1.8rem}
 .flyer-prize p{color:var(--muted);opacity:1}
 @media(max-width:600px){.flyer-prize{min-height:390px}.flyer-prize-visual{height:245px;padding-top:58px}.flyer-prize-visual img{max-height:145px}}
+
+.copy-donation{width:max-content;margin:0;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;text-align:left;cursor:copy;border-bottom:1px dashed transparent}
+.copy-donation:hover,.copy-donation:focus-visible{color:var(--green);border-bottom-color:currentColor;outline:none}
+.copy-donation span{display:inline;font-size:.9em;color:var(--pink)}
