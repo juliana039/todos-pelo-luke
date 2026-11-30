@@ -48,11 +48,11 @@
 .flyer-prize:hover{transform:translateY(-4px);box-shadow:0 22px 46px rgba(29,69,59,.15)}
 .flyer-prize .prize-number{position:absolute;z-index:2;top:18px;left:18px;background:#fff;color:var(--green);padding:8px 12px;border:1px solid rgba(36,89,75,.14);border-radius:999px}
 .flyer-prize-visual{height:270px;padding:62px 24px 22px;display:grid;place-items:center;background:linear-gradient(180deg,#f8ead0 0%,#fff8e9 100%)}
-.flyer-prize-visual img{display:block;width:auto;max-width:86%;height:auto;max-height:165px;border-radius:16px;mix-blend-mode:multiply}
+.flyer-prize-visual img{display:block;width:min(86%,260px);height:185px;object-fit:contain;filter:drop-shadow(0 10px 12px rgba(29,69,59,.13))}
 .flyer-prize .prize-copy{padding:24px 28px 30px;background:#fff;flex:1;border-top:1px solid var(--line)}
 .flyer-prize h3{font-size:1.8rem}
 .flyer-prize p{color:var(--muted);opacity:1}
-@media(max-width:600px){.flyer-prize{min-height:390px}.flyer-prize-visual{height:245px;padding-top:58px}.flyer-prize-visual img{max-height:145px}}
+@media(max-width:600px){.flyer-prize{min-height:390px}.flyer-prize-visual{height:245px;padding-top:58px}.flyer-prize-visual img{height:165px}}
 
 .copy-donation{width:max-content;margin:0;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;text-align:left;cursor:copy;border-bottom:1px dashed transparent}
 .copy-donation:hover,.copy-donation:focus-visible{color:var(--green);border-bottom-color:currentColor;outline:none}
