@@ -85,6 +85,15 @@ async function copyDonationNumber(event) {
       document.execCommand("copy");
       input.remove();
     }
+    const hint = button.querySelector("small");
+    if (hint) {
+      button.classList.add("is-copied");
+      hint.innerHTML = 'Copiado <span aria-hidden="true">✓</span>';
+      setTimeout(() => {
+        button.classList.remove("is-copied");
+        hint.innerHTML = 'Toque para copiar <span aria-hidden="true">⧉</span>';
+      }, 2200);
+    }
     toast("Número copiado: 030.292.722-06");
   } catch {
     toast("Não foi possível copiar. Selecione o número manualmente.");

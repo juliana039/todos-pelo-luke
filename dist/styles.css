@@ -66,3 +66,4 @@
 .copy-pix-large small span{color:var(--pink);font-size:1rem}
 .copy-pix-large:hover strong,.copy-pix-large:focus-visible strong{color:var(--green-2);text-decoration:underline;text-decoration-style:dashed;text-underline-offset:5px}
 .copy-pix-large:focus-visible{outline:2px solid var(--pink);outline-offset:6px;border-radius:8px}
+.copy-pix-large.is-copied small{color:var(--green-2)}
