@@ -57,4 +57,21 @@ $("loginForm").addEventListener("submit", async event => {
   } catch (error) { $("loginError").textContent = error.message; }
 });
 $("logoutButton").onclick = async () => { await api("api/admin/logout", { method: "POST" }).catch(() => {}); await loadOrders(); };
+$("testEmailButton").onclick = async event => {
+  const button = event.currentTarget;
+  if (button.disabled) return;
+  button.disabled = true;
+  const originalLabel = button.textContent;
+  button.textContent = "Enviando…";
+  try {
+    await api("api/admin/test-email", { method: "POST" });
+    button.textContent = "E-mail enviado";
+    toast("E-mail de teste enviado para os dois endereços.");
+  } catch (error) {
+    button.textContent = "Tentar novamente";
+    toast(error.message);
+  } finally {
+    window.setTimeout(() => { button.disabled = false; if (button.textContent === "E-mail enviado") button.textContent = originalLabel; }, 2500);
+  }
+};
 loadOrders();

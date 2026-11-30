@@ -223,6 +223,28 @@ async function emailOrder(order, suppliedReceipt = null) {
   }
 }
 
+async function sendTestEmail() {
+  if (!configuredEmail()) return { status: "not_configured", error: "O envio de e-mail ainda não está configurado." };
+  try {
+    await mailTransport().sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      to: adminRecipients(),
+      subject: "Teste de e-mail — Todos pelo Luke",
+      text: [
+        "Este é um e-mail de teste do projeto acadêmico Todos pelo Luke.",
+        "",
+        "O envio de notificações do site está conectado.",
+        "Nenhum comprovante ou dado de participante foi incluído neste teste.",
+        "",
+        "Quando uma reserva real for enviada, o e-mail informará o nome, o WhatsApp (se preenchido), os números escolhidos e levará o comprovante em anexo."
+      ].join("\n")
+    });
+    return { status: "sent", error: null };
+  } catch (error) {
+    return { status: "failed", error: error.message.slice(0, 300) };
+  }
+}
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024, files: 1 },
@@ -307,6 +329,13 @@ app.post("/api/admin/logout", adminOnly, (req, res) => { req.session = null; res
 app.get("/api/admin/orders", adminOnly, async (_req, res, next) => {
   try { res.json({ orders: (await readStore()).orders.map(safeOrder), emailConfigured: configuredEmail() }); }
   catch (error) { next(error); }
+});
+app.post("/api/admin/test-email", adminOnly, async (_req, res, next) => {
+  try {
+    const email = await sendTestEmail();
+    if (email.status !== "sent") return res.status(email.status === "not_configured" ? 503 : 502).json({ error: email.error });
+    res.json({ status: "sent" });
+  } catch (error) { next(error); }
 });
 app.get("/api/admin/orders/:id/receipt", adminOnly, async (req, res, next) => {
   try {
