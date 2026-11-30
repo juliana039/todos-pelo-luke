@@ -47,9 +47,10 @@ async function act(id, action) {
 }
 $("loginForm").addEventListener("submit", async event => {
   event.preventDefault(); $("loginError").textContent = "";
+  const form = event.currentTarget;
   try {
-    await api("api/admin/login", { method: "POST", body: JSON.stringify({ password: new FormData(event.currentTarget).get("password") }) });
-    event.currentTarget.reset(); await loadOrders();
+    await api("api/admin/login", { method: "POST", body: JSON.stringify({ password: new FormData(form).get("password") }) });
+    form.reset(); await loadOrders();
   } catch (error) { $("loginError").textContent = error.message; }
 });
 $("logoutButton").onclick = async () => { await api("api/admin/logout", { method: "POST" }).catch(() => {}); await loadOrders(); };
