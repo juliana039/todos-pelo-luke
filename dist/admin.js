@@ -13,7 +13,7 @@ function toast(message) {
   setTimeout(() => element.classList.remove("show"), 2800);
 }
 function statusLabel(status) {
-  return ({ pending: "Aguardando análise", approved: "Confirmado", released: "Liberado" })[status] || status;
+  return ({ pending: "Aguardando análise", approved: "Pagamento confirmado", released: "Cancelada · números liberados" })[status] || status;
 }
 async function loadOrders() {
   try {
@@ -25,12 +25,13 @@ async function loadOrders() {
     $("metricAmount").textContent = money(sold * 10); $("metricSold").textContent = sold; $("metricPending").textContent = pending;
     $("orderList").innerHTML = data.orders.length ? data.orders.map(order => `
       <article class="order">
-        <div><h3>${escapeHtml(order.name)}</h3><p>${escapeHtml(order.id)} · ${new Date(order.createdAt).toLocaleString("pt-BR")}</p><p>WhatsApp: ${escapeHtml(order.phone || "não informado")}</p></div>
-        <div class="order-numbers">${order.numbers.map(number => `<span>${String(number).padStart(3,"0")}</span>`).join("")}</div>
+        <div><p class="owner-label">Dono dos números</p><h3>${escapeHtml(order.name)}</h3><p>Reserva: ${escapeHtml(order.id)}</p><p>Enviada em: ${new Date(order.createdAt).toLocaleString("pt-BR")}</p><p><strong>WhatsApp:</strong> ${escapeHtml(order.phone || "não informado")}</p></div>
+        <div><p class="owner-label">Número(s) da pessoa</p><div class="order-numbers">${order.numbers.map(number => `<span>${String(number).padStart(3,"0")}</span>`).join("")}</div></div>
         <div><strong>${money(order.total)}</strong><p class="status ${order.status}">${statusLabel(order.status)}</p><p>E-mail: ${escapeHtml(order.emailStatus || "pendente")}</p></div>
         <div class="actions">
           ${order.receiptAvailable ? `<a class="receipt" href="api/admin/orders/${encodeURIComponent(order.id)}/receipt" target="_blank">Ver comprovante</a>` : ""}
-          ${order.status === "pending" ? `<button class="approve" data-action="approve" data-id="${escapeHtml(order.id)}">Aprovar</button><button class="release" data-action="release" data-id="${escapeHtml(order.id)}">Liberar</button>` : ""}
+          ${order.status === "pending" ? `<button class="approve" data-action="approve" data-id="${escapeHtml(order.id)}">Confirmar pagamento</button><button class="release" data-action="release" data-id="${escapeHtml(order.id)}">Cancelar reserva</button>` : ""}
+          ${order.status === "approved" ? `<button class="release" data-action="release" data-id="${escapeHtml(order.id)}">Cancelar confirmação e liberar</button>` : ""}
           ${order.receiptAvailable && order.emailStatus !== "sent" ? `<button class="resend" data-action="resend-email" data-id="${escapeHtml(order.id)}">Reenviar e-mail</button>` : ""}
         </div>
       </article>`).join("") : '<div class="empty-admin">Nenhuma reserva recebida ainda.</div>';
@@ -41,7 +42,9 @@ async function loadOrders() {
   }
 }
 async function act(id, action) {
-  const labels = { approve: "Reserva aprovada.", release: "Números liberados e comprovante removido.", "resend-email": "Tentativa de e-mail concluída." };
+  if (action === "approve" && !window.confirm("Confirmar que o pagamento foi recebido e marcar os números como confirmados?")) return;
+  if (action === "release" && !window.confirm("Cancelar esta reserva, liberar os números e apagar o comprovante?")) return;
+  const labels = { approve: "Pagamento confirmado e números atribuídos à pessoa.", release: "Reserva cancelada, números liberados e comprovante removido.", "resend-email": "Tentativa de e-mail concluída." };
   try { await api(`api/admin/orders/${encodeURIComponent(id)}/${action}`, { method: "POST" }); toast(labels[action]); await loadOrders(); }
   catch (error) { toast(error.message); }
 }

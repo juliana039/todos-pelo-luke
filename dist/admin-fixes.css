@@ -1,0 +1,18 @@
+.owner-label {
+  margin-bottom: 7px !important;
+  color: var(--pink) !important;
+  font-size: 0.7rem !important;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.order-numbers span {
+  min-width: 42px;
+  text-align: center;
+  font-size: 0.92rem;
+}
+
+.actions {
+  max-width: 260px;
+}
