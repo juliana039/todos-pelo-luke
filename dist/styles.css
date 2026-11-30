@@ -10,7 +10,7 @@
 .hero-art{isolation:isolate;min-height:560px;align-content:end}
 .hero-art:before{inset:58px 0 38px 34px;background:linear-gradient(145deg,#dbe9de 0%,#c9e3d5 58%,#f8c8ce 100%);border-radius:46% 54% 43% 57%/56% 43% 57% 44%;box-shadow:inset 0 0 0 1px rgba(36,89,75,.08)}
 .hero-photo-stage{position:relative;z-index:2;width:min(100%,560px);height:520px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
-.hero-photo-stage img{display:block;width:112%;max-width:none;height:auto;filter:drop-shadow(0 28px 28px rgba(23,61,52,.22));transform:translateY(7px)}
+.hero-photo-stage img{display:block;width:auto;max-width:none;height:720px;filter:drop-shadow(0 28px 28px rgba(23,61,52,.22));transform:translateY(200px)}
 .hero-art .sun{z-index:1;width:110px;height:110px;right:-2%;top:4%;background:#f4a8b6}
 .hero-art .paw{z-index:3;font-size:26px;color:#ed7388}.hero-art .p1{left:3%;top:18%;transform:rotate(-15deg)}.hero-art .p2{right:5%;bottom:16%;font-size:20px;transform:rotate(14deg)}
 .hero-art .art-note{z-index:4;bottom:-10px;background:#fff;color:var(--green);border:1px solid var(--line);border-radius:999px;padding:9px 16px;box-shadow:0 10px 28px rgba(36,89,75,.12);font-weight:700}
@@ -25,5 +25,5 @@
 .photo-prize h3{font-size:1.8rem}.photo-prize p{color:var(--muted);opacity:1}
 .photo-prize.card-green{color:var(--ink)}
 
-@media(max-width:900px){.hero-art{min-height:590px}.hero-photo-stage{height:560px}.hero-photo-stage img{width:88%}.photo-prize{min-height:410px}.prize-photo{height:270px}}
-@media(max-width:600px){.hero-art{min-height:450px}.hero-photo-stage{height:430px}.hero-photo-stage img{width:94%}.hero-art:before{inset:45px 5px 28px 10px}.hero-art .art-note{bottom:-4px}.photo-prize{min-height:390px}.prize-photo{height:255px}}
+@media(max-width:900px){.hero-art{min-height:590px}.hero-photo-stage{height:560px}.hero-photo-stage img{height:720px;transform:translateY(160px)}.photo-prize{min-height:410px}.prize-photo{height:270px}}
+@media(max-width:600px){.hero-art{min-height:450px}.hero-photo-stage{height:430px}.hero-photo-stage img{height:580px;transform:translateY(150px)}.hero-art:before{inset:45px 5px 28px 10px}.hero-art .art-note{bottom:-4px}.photo-prize{min-height:390px}.prize-photo{height:255px}}
