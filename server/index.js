@@ -28,7 +28,9 @@ if (!blobEnabled) await fs.mkdir(receiptDir, { recursive: true });
 const blankStore = () => ({ orders: [], updatedAt: new Date().toISOString() });
 async function readStoreSnapshot() {
   if (blobEnabled) {
-    const result = await get(blobStorePath, { access: "private" });
+    // This blob is a mutable JSON document. Always bypass the Blob CDN cache so
+    // a retry receives the newest contents and ETag after a concurrent write.
+    const result = await get(blobStorePath, { access: "private", useCache: false });
     if (!result || result.statusCode !== 200) return { store: blankStore(), etag: null };
     const store = JSON.parse(await new Response(result.stream).text());
     return { store, etag: result.blob.etag };
@@ -73,14 +75,24 @@ function mutateStore(mutator) {
   return job;
 }
 async function mutateBlobStore(mutator) {
-  for (let attempt = 0; attempt < 5; attempt++) {
+  const isPreconditionFailure = error =>
+    error instanceof BlobPreconditionFailedError ||
+    error?.name === "BlobPreconditionFailedError" ||
+    /precondition failed|etag mismatch/i.test(String(error?.message || ""));
+
+  for (let attempt = 0; attempt < 7; attempt++) {
     const { store, etag } = await readStoreSnapshot();
     const result = await mutator(store);
     try {
       await writeStore(store, etag);
       return result;
     } catch (error) {
-      if (!(error instanceof BlobPreconditionFailedError) || attempt === 4) throw error;
+      if (!isPreconditionFailure(error)) throw error;
+      if (attempt === 6) {
+        throw Object.assign(new Error("Outra reserva foi atualizada ao mesmo tempo. Aguarde um instante e tente enviar novamente."), { status: 503 });
+      }
+      const delay = Math.min(75 * (2 ** attempt), 750) + Math.floor(Math.random() * 75);
+      await new Promise(resolve => setTimeout(resolve, delay));
     }
   }
 }
