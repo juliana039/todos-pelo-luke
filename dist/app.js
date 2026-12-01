@@ -161,6 +161,5 @@ $("copyPixCheckout").onclick = copyDonationNumber;
 $("closeCheckout").onclick = () => { if (!reservationSubmitting) $("checkoutDialog").close(); };
 $("checkoutDialog").addEventListener("cancel", event => { if (reservationSubmitting) event.preventDefault(); });
 $("checkoutForm").addEventListener("submit", submitReservation);
-setInterval(loadNumbers, 30000);
 render();
 loadNumbers();
