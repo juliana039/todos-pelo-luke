@@ -9,6 +9,7 @@ import cookieSession from "cookie-session";
 import helmet from "helmet";
 import multer from "multer";
 import nodemailer from "nodemailer";
+import { createClient } from "@supabase/supabase-js";
 import { BlobPreconditionFailedError, del, get, list, put } from "@vercel/blob";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -20,11 +21,42 @@ const distDir = path.join(root, "dist");
 const blobStorePath = "data/store.json";
 const blobVersionPrefix = "data/store-versions/";
 const blobEnabled = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+const supabaseEnabled = Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY && process.env.LUKE_BACKEND_SECRET);
+const supabase = supabaseEnabled ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  global: { headers: { "x-luke-backend-key": process.env.LUKE_BACKEND_SECRET } }
+}) : null;
 const port = Number(process.env.PORT || 4173);
 const price = 10;
 const reservationMs = 24 * 60 * 60 * 1000;
 
-if (!blobEnabled) await fs.mkdir(receiptDir, { recursive: true });
+if (!supabaseEnabled && !blobEnabled) await fs.mkdir(receiptDir, { recursive: true });
+
+async function supabaseRpc(name, args = {}) {
+  const { data, error } = await supabase.rpc(name, { p_secret: process.env.LUKE_BACKEND_SECRET, ...args });
+  if (error) throw new Error(`Supabase: ${error.message}`);
+  return data;
+}
+function dbOrderToOrder(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone || "",
+    numbers: row.numbers || [],
+    total: Number(row.total || 0),
+    status: row.status,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    reviewedAt: row.reviewed_at,
+    receiptPath: row.receipt_path,
+    receiptStorage: row.receipt_path ? "supabase" : null,
+    receiptOriginalName: row.receipt_original_name,
+    receiptMime: row.receipt_mime,
+    receiptRemovedAt: row.receipt_removed_at,
+    emailStatus: row.email_status,
+    emailError: row.email_error
+  };
+}
 
 const blankStore = () => ({ orders: [], updatedAt: new Date().toISOString() });
 async function latestBlobVersion() {
@@ -47,6 +79,10 @@ async function latestBlobVersion() {
   return latest;
 }
 async function readStoreSnapshot() {
+  if (supabaseEnabled) {
+    const orders = await supabaseRpc("luke_admin_orders");
+    return { store: { orders: (orders || []).map(dbOrderToOrder), updatedAt: new Date().toISOString() }, version: null };
+  }
   if (blobEnabled) {
     // Version files are immutable. Creating version N+1 without overwrite acts
     // as an atomic compare-and-swap when concurrent requests use the same N.
@@ -96,6 +132,7 @@ async function writeStore(store, version = null) {
 }
 let mutationQueue = Promise.resolve();
 function mutateStore(mutator) {
+  if (supabaseEnabled) throw new Error("Use uma operação transacional do Supabase para alterar reservas.");
   if (blobEnabled) return mutateBlobStore(mutator);
   const job = mutationQueue.then(async () => {
     const { store } = await readStoreSnapshot();
@@ -132,6 +169,15 @@ async function mutateBlobStore(mutator) {
 async function storeReceipt(file) {
   const extension = path.extname(file.originalname).toLowerCase();
   const pathname = `receipts/${crypto.randomUUID()}${extension}`;
+  if (supabaseEnabled) {
+    const { error } = await supabase.storage.from("luke-receipts").upload(pathname, file.buffer, {
+      contentType: file.mimetype,
+      cacheControl: "0",
+      upsert: false
+    });
+    if (error) throw new Error(`Supabase Storage: ${error.message}`);
+    return pathname;
+  }
   if (blobEnabled) {
     const blob = await put(pathname, file.buffer, { access: "private", addRandomSuffix: false });
     return blob.pathname;
@@ -142,6 +188,11 @@ async function storeReceipt(file) {
 }
 async function readReceipt(order) {
   if (!order.receiptPath) return null;
+  if (order.receiptStorage === "supabase") {
+    const { data, error } = await supabase.storage.from("luke-receipts").download(order.receiptPath);
+    if (error || !data) return null;
+    return { stream: null, buffer: async () => Buffer.from(await data.arrayBuffer()) };
+  }
   if (order.receiptStorage === "blob") {
     const result = await get(order.receiptPath, { access: "private" });
     if (!result || result.statusCode !== 200) return null;
@@ -151,7 +202,10 @@ async function readReceipt(order) {
 }
 async function removeReceipt(order) {
   if (!order.receiptPath) return;
-  if (order.receiptStorage === "blob") await del(order.receiptPath);
+  if (order.receiptStorage === "supabase") {
+    const { error } = await supabase.storage.from("luke-receipts").remove([order.receiptPath]);
+    if (error) throw new Error(`Supabase Storage: ${error.message}`);
+  } else if (order.receiptStorage === "blob") await del(order.receiptPath);
   else await fs.unlink(order.receiptPath).catch(() => {});
 }
 
@@ -269,7 +323,7 @@ app.use(cookieSession({
   maxAge: 8 * 60 * 60 * 1000
 }));
 
-app.get("/api/health", (_req, res) => res.json({ ok: true, emailConfigured: configuredEmail() }));
+app.get("/api/health", (_req, res) => res.json({ ok: true, emailConfigured: configuredEmail(), storage: supabaseEnabled ? "supabase" : blobEnabled ? "vercel-blob" : "local" }));
 app.get("/admin", (_req, res) => res.sendFile(path.join(distDir, "admin.html")));
 app.get("/api/numbers", async (_req, res, next) => {
   try { res.json({ numbers: numberMap(await readStore()), price, reservationHours: 24 }); }
@@ -289,30 +343,50 @@ app.post("/api/reservations", upload.single("receipt"), async (req, res, next) =
       return res.status(400).json({ error: "Revise o nome e os números escolhidos." });
     }
     receiptPath = await storeReceipt(req.file);
-    const order = await mutateStore(async store => {
-      const occupied = numberMap(store);
-      if (unique.some(n => occupied[n])) throw Object.assign(new Error("Um dos números já foi reservado."), { status: 409 });
-      const createdAt = new Date();
-      const item = {
-        id: `LUK-${Date.now().toString(36).toUpperCase()}`,
-        name, phone, numbers: unique, total: unique.length * price,
-        status: "pending", createdAt: createdAt.toISOString(),
-        expiresAt: new Date(createdAt.getTime() + reservationMs).toISOString(),
-        receiptPath, receiptStorage: blobEnabled ? "blob" : "local", receiptOriginalName: req.file.originalname,
-        receiptMime: req.file.mimetype, emailStatus: "pending", emailError: null
-      };
-      store.orders.unshift(item);
-      return item;
-    });
+    let order;
+    if (supabaseEnabled) {
+      try {
+        order = dbOrderToOrder(await supabaseRpc("luke_create_order", {
+          p_id: `LUK-${Date.now().toString(36).toUpperCase()}`,
+          p_name: name,
+          p_phone: phone,
+          p_numbers: unique,
+          p_total: unique.length * price,
+          p_receipt_path: receiptPath,
+          p_receipt_original_name: req.file.originalname,
+          p_receipt_mime: req.file.mimetype
+        }));
+      } catch (error) {
+        if (/number_unavailable/i.test(error.message)) throw Object.assign(new Error("Um dos números já foi reservado."), { status: 409 });
+        throw error;
+      }
+    } else {
+      order = await mutateStore(async store => {
+        const occupied = numberMap(store);
+        if (unique.some(n => occupied[n])) throw Object.assign(new Error("Um dos números já foi reservado."), { status: 409 });
+        const createdAt = new Date();
+        const item = {
+          id: `LUK-${Date.now().toString(36).toUpperCase()}`,
+          name, phone, numbers: unique, total: unique.length * price,
+          status: "pending", createdAt: createdAt.toISOString(),
+          expiresAt: new Date(createdAt.getTime() + reservationMs).toISOString(),
+          receiptPath, receiptStorage: blobEnabled ? "blob" : "local", receiptOriginalName: req.file.originalname,
+          receiptMime: req.file.mimetype, emailStatus: "pending", emailError: null
+        };
+        store.orders.unshift(item);
+        return item;
+      });
+    }
     saved = true;
     const email = await emailOrder(order, req.file.buffer);
-    await mutateStore(async store => {
-      const saved = store.orders.find(item => item.id === order.id);
-      if (saved) { saved.emailStatus = email.status; saved.emailError = email.error; }
+    if (supabaseEnabled) await supabaseRpc("luke_update_email", { p_id: order.id, p_email_status: email.status, p_email_error: email.error });
+    else await mutateStore(async store => {
+      const savedOrder = store.orders.find(item => item.id === order.id);
+      if (savedOrder) { savedOrder.emailStatus = email.status; savedOrder.emailError = email.error; }
     });
     res.status(201).json({ order: safeOrder({ ...order, emailStatus: email.status, emailError: email.error }) });
   } catch (error) {
-    if (receiptPath && !saved) await removeReceipt({ receiptPath, receiptStorage: blobEnabled ? "blob" : "local" }).catch(() => {});
+    if (receiptPath && !saved) await removeReceipt({ receiptPath, receiptStorage: supabaseEnabled ? "supabase" : blobEnabled ? "blob" : "local" }).catch(() => {});
     next(error);
   }
 });
@@ -346,12 +420,17 @@ app.get("/api/admin/orders/:id/receipt", adminOnly, async (req, res, next) => {
       if (!receipt?.stream) return res.status(404).json({ error: "Comprovante não encontrado." });
       res.set({ "Content-Type": order.receiptMime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
       Readable.fromWeb(receipt.stream).pipe(res);
+    } else if (order.receiptStorage === "supabase") {
+      const receipt = await readReceipt(order);
+      if (!receipt) return res.status(404).json({ error: "Comprovante não encontrado." });
+      res.set({ "Content-Type": order.receiptMime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
+      res.send(await receipt.buffer());
     } else res.type(order.receiptMime).sendFile(path.resolve(order.receiptPath));
   } catch (error) { next(error); }
 });
 app.post("/api/admin/orders/:id/approve", adminOnly, async (req, res, next) => {
   try {
-    const order = await mutateStore(async store => {
+    const order = supabaseEnabled ? dbOrderToOrder(await supabaseRpc("luke_approve_order", { p_id: req.params.id })) : await mutateStore(async store => {
       const item = store.orders.find(order => order.id === req.params.id);
       if (!item) throw Object.assign(new Error("Reserva não encontrada."), { status: 404 });
       if (item.status !== "pending") throw Object.assign(new Error("A reserva já foi processada."), { status: 409 });
@@ -364,7 +443,13 @@ app.post("/api/admin/orders/:id/approve", adminOnly, async (req, res, next) => {
 app.post("/api/admin/orders/:id/release", adminOnly, async (req, res, next) => {
   try {
     let receiptToRemove;
-    const order = await mutateStore(async store => {
+    let order;
+    if (supabaseEnabled) {
+      const current = (await readStore()).orders.find(item => item.id === req.params.id);
+      if (!current) return res.status(404).json({ error: "Reserva não encontrada." });
+      receiptToRemove = { receiptPath: current.receiptPath, receiptStorage: current.receiptStorage };
+      order = dbOrderToOrder(await supabaseRpc("luke_release_order", { p_id: req.params.id }));
+    } else order = await mutateStore(async store => {
       const item = store.orders.find(order => order.id === req.params.id);
       if (!item) throw Object.assign(new Error("Reserva não encontrada."), { status: 404 });
       receiptToRemove = { receiptPath: item.receiptPath, receiptStorage: item.receiptStorage };
@@ -381,9 +466,10 @@ app.post("/api/admin/orders/:id/resend-email", adminOnly, async (req, res, next)
     const order = (await readStore()).orders.find(item => item.id === req.params.id);
     if (!order) return res.status(404).json({ error: "Reserva não encontrada." });
     const email = await emailOrder(order);
-    await mutateStore(async store => {
-      const saved = store.orders.find(item => item.id === order.id);
-      saved.emailStatus = email.status; saved.emailError = email.error;
+    if (supabaseEnabled) await supabaseRpc("luke_update_email", { p_id: order.id, p_email_status: email.status, p_email_error: email.error });
+    else await mutateStore(async store => {
+      const savedOrder = store.orders.find(item => item.id === order.id);
+      savedOrder.emailStatus = email.status; savedOrder.emailError = email.error;
     });
     res.json({ emailStatus: email.status, emailError: email.error });
   } catch (error) { next(error); }
